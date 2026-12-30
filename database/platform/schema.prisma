@@ -24,7 +24,30 @@ model audit_logs {
   @@index([tenant_id, created_at], map: "audit_tenant")
 }
 
+model maintenance_jobs {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String? @db.Uuid
+  tenants tenants? @relation(fields:[tenant_id], references:[id],onDelete:NoAction,onUpdate:NoAction)
+  kind String
+  slot DateTime @db.Timestamptz(6)
+  due_at DateTime @default(now()) @db.Timestamptz(6)
+  attempts Int @default(0)
+  status job_status @default(pending)
+  started_at DateTime? @db.Timestamptz(6)
+  finished_at DateTime? @db.Timestamptz(6)
+  safe_error String?
+  @@unique([tenant_id,kind,slot])
+  @@index([status,due_at],map:"maintenance_due")
+}
+
 model migration_runs {
+  batch_id String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  position Int @default(0)
+  attempts Int @default(0)
+  checkpoint String @default("Doel")
+  due_at DateTime @default(now()) @db.Timestamptz(6)
+  @@index([batch_id,position],map:"migration_batch")
+  @@unique([tenant_id],map:"migration_active",where:raw("(status = ANY (ARRAY['pending'::job_status, 'running'::job_status]))"))
   id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id   String     @db.Uuid
   version     String
@@ -164,6 +187,7 @@ model tenant_invitations {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model tenants {
+  maintenance_jobs maintenance_jobs[]
   owner_name String @default("")
   id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name               String
