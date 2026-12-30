@@ -1,0 +1,57 @@
+import { redirect, notFound } from "next/navigation"
+import { session } from "@/lib/auth"
+import { Sidebar, Header } from "@/lib/ui"
+import { Dashboard, Shops } from "@/lib/overview"
+import { Resources, title } from "@/lib/resources"
+import { Detail, ShopForm } from "@/lib/detail"
+
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ path?: string[] }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  const current = await session()
+  if (!current) redirect("/login")
+  const { path = [] } = await params
+  const [page = "", id, tab] = path
+  const filters: Record<string, string> = {}
+  for (const [key, value] of Object.entries(await searchParams))
+    if (typeof value === "string") filters[key] = value
+  if (path.length > 3 || (page !== "webshops" && id) || (id === "nieuw" && tab)) notFound()
+  return (
+    <div className="shell">
+      <Sidebar page={page} email={current.platform_users.email} />
+      <main className="workspace">
+        {filters.error && (
+          <p role="alert">
+            {filters.error === "duplicate"
+              ? "Dit subdomein, klantdomein of deze aanvraag bestaat al."
+              : filters.error === "invalid"
+                ? "Controleer je invoer en de huidige webshopstatus."
+                : "Opslaan mislukt. Probeer het opnieuw."}
+          </p>
+        )}
+        {filters.saved === "1" && <p role="status">Wijzigingen opgeslagen.</p>}
+        {!page ? (
+          <Dashboard />
+        ) : page !== "webshops" ? (
+          <>
+            <Header title={title(page)} />
+            <Resources page={page} />
+          </>
+        ) : !id ? (
+          <Shops filters={filters} />
+        ) : id === "nieuw" ? (
+          <>
+            <Header title="Nieuwe webshop" />
+            <ShopForm />
+          </>
+        ) : (
+          <Detail id={id} tab={tab} />
+        )}
+      </main>
+    </div>
+  )
+}
