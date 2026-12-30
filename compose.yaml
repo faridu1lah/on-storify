@@ -1,0 +1,17 @@
+name: on-storify-dev
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${LOCAL_PG_PASSWORD:?Gebruik npm run db:up}
+    ports:
+      - "127.0.0.1:${LOCAL_PG_PORT:-55432}:5432"
+    volumes:
+      - localdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  localdata:

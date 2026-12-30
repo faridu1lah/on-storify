@@ -6,7 +6,7 @@
 
 - Node 26.15.1, Next 16.5.3, React 19.3.1, TypeScript 6.0.3, pg 8.23.1. Voor Prisma 7 lokaal Node 24 voorstellen. Node 26 valt buiten de [vermelde versies](https://www.prisma.io/docs/orm/reference/system-requirements).
 - Docker 29.10.1 met postgres:17-alpine beschikbaar. De gekopieerde configuratie verwijst naar Neon. Productieversie, extensies, hosting, domeinen, DNS-beheer en eigenaar nog bevestigen. Vercel is de beoogde host. Integraties omvatten Mollie, SMTP, Geoapify en TinyMCE.
-- Alleen in deze kopie staan .env en test.env afgeschermd in .git/phase0-local met maprechten 700 en bestandsrechten 600. Dit is lokale quarantaine, geen versleutelde back-up. Beide namen worden genegeerd door Git. Geen productievariabelen uit de shell gebruiken. De meegekopieerde .next-build niet starten.
+- De eerdere quarantaine .git/phase0-local is niet meer aanwezig. De werkboom bevat geen .env of test.env. Zie het afzonderlijke versleutelde bestandsarchief hieronder. Beide namen worden genegeerd door Git. Geen productievariabelen uit de shell gebruiken. De meegekopieerde .next-build niet starten.
 - JWT_SECRET en DATA_ENCRYPTION_KEY in de gekopieerde configuratie komen overeen met voorbeeldwaarden in README.md en .env.example. Controleer afzonderlijk of productie die waarden gebruikt. Bij gebruik sessiesleutel vervangen en sessies intrekken. Voor versleutelde gegevens eerst herstel en herencryptie met sleutelversies testen. Geen sleutels gewijzigd. De nieuwe repository heeft geen oude Git-historie om eerdere blootstelling te beoordelen.
 
 ## Inventarisatie en lokale gidsen
@@ -39,6 +39,45 @@ Controleer op een echte herstelde kopie de migratiehistorie vóór 0005, pgcrypt
 - [x] Hersteld in PostgreSQL 17, Docker-container on-storify-restore, volume on-storify-phase0-20261230, database shop. Geen netwerk of gepubliceerde poorten. Na verificatie gestopt. Het volume bevat echte klantgegevens en is geen geanonimiseerde testomgeving. De eerste container on-storify-phase0 mislukte bij initialisatie en moet uit blijven omdat die naar hetzelfde volume verwijst.
 - [x] Bij herstel uitsluitend ALTER COLUMN ... SET (pg_attver=...) uit de pre-data SQL gefilterd omdat lokale PostgreSQL deze optie weigert. Data en post-data inclusief constraints vervolgens via pg_restore hersteld. Het versleutelde origineel bevat de optie nog.
 - [x] 26 tabellen inclusief schema_migrations. Neon en lokale kopie vergeleken op 3 gebruikers, 6 producten, 0 varianten, 3 afbeeldingen, 11 pagina’s, 3 collecties en 4 orders met 2 betaalreferenties. EUR 1.475 totale orderwaarde, waarvan 2 betaald (538), 1 verlopen (399), 1 open (538). Geen omzetclaim of externe betaalreconciliatie.
-- [ ] Nog afzonderlijk bestanden en configuratie veilig back-uppen en herstellen. De lokale kopie en sleutel op dezelfde machine bieden geen bescherming tegen verlies van de machine.
-- [ ] Controleer werkelijke URL's, kritieke flows, kortingen en retouren op een geschoonde kopie. Voer Prisma-introspectie en migratievergelijking daar uit.
-- [ ] Bevestig infrastructuur, budget, hersteldoelen en verantwoordelijke. Controleer productiegeheimen buiten het rapport.
+
+## Vervolgcontrole op 30 december 2026
+
+### Voorlopige besluiten
+
+De eigenaar is platformbeheerder en beslist over doorgaan en terugvallen. Werknaam On-Storify, beoogd domein on-storify.com met admin.on-storify.com en *.on-storify.com. Beschikbaarheid, eigendom en DNS zijn niet bevestigd. Geen domein geregistreerd. Start lokaal met Docker PostgreSQL 17. Later een aparte Neon-testomgeving en Vercel, bij voorkeur beide in Frankfurt. Budgetdoel €50 per maand, geen bestedingsmachtiging.
+
+Streef naar maximaal 15 minuten gegevensverlies en herstel binnen twee uur. Plan dagelijkse versleutelde exports met 30 dagen bewaartermijn plus continu herstel tot een tijdstip. Een dagelijkse export alleen haalt het doel niet. Volgens de [Neon-plannen](https://neon.com/docs/introduction/plans) biedt Launch tot 7 dagen herstelhistorie en Scale tot 30 dagen. Controleer het ingestelde venster en test het doel per webshop. De huidige handmatige back-ups staan op dezelfde machine als de sleutels. Er is nog geen automatische of externe back-up ingesteld.
+
+Stop de uitrol direct bij verkeerde klantgegevens, ontbrekende orders, uitval van checkout of foutieve betaalverwerking. Blokkeer getroffen schrijfacties, bewaar nieuwe transacties, schakel terug naar een compatibele deployment en controleer orders, voorraad en betalingen voor heropening.
+
+### Schema en migraties
+
+- [x] Prisma CLI 7.10.1 tijdelijk buiten de repository uitgevoerd met Node 26.15.1. Introspectie werkt hier, maar Node 24 blijft de beoogde ondersteunde runtime. Een aparte installatie van Node 24 lukte niet via het gekozen npm-pakket. Verifieer die runtime bij de inrichting.
+- [x] Alleen het schema uit de lokale herstelcontainer overgezet naar een tijdelijke PostgreSQL 17-instance op localhost. Prisma db pull --print vergeleken met een tweede lege database uit db/schema.sql en alle lokale migraties. De 25 applicatiemodellen komen overeen afgezien van de veldvolgorde van company.public_url en products.sku. De herstelde database heeft als 26e model schema_migrations, aangemaakt door het bestaande migratiescript.
+- [x] De vier geregistreerde SHA-256-checksums van 0005 t/m 0008 komen overeen met de lokale SQL-bestanden. Geen oudere registraties aangetroffen. De SQL-dump bevestigt de eerder genoemde bijzondere indexen en de partiële orders_confirmation_due-index. Controleer deze apart bij de Prisma-baseline. Vergelijking van modellen bewijst geen volledige SQL-equivalentie.
+- [x] Geen kortingen in de kopie, nul geretourneerde en nul teruggeboekte artikelen. Lokale herstelcontainer na controle gestopt.
+
+### Bestandsherstel
+
+- [x] Alle 395 door Git gevolgde bestanden van f9b91ff plus twee uitsluitend gelezen configuratiebestanden uit de bronmap veiliggesteld. Archief /Volumes/Dev/Private/on-storify-backups/files-f9b91ff.tar.gz.enc en sleutel ~/.on-storify-keys/files-f9b91ff.key, hetzelfde AES-256-GCM-formaat als de database. Na ontsleuteling in geheugen alle 397 paden en bestandsinhouden byte voor byte vergeleken. Geen configuratie geactiveerd.
+- Herstel alleen in een lege afgeschermde map. Controleer eerst de authenticatietag, pak daarna de gzip-tar uit. Houd quarantine/.env en quarantine/test.env buiten de actieve configuratie. Geen Git-historie, buildcache, node_modules of externe providerinstellingen in dit archief.
+
+### Route- en flowreferentie
+
+De herstelde company.public_url levert geen bruikbare host op. Paden uit de App Router, geen geverifieerde live domeinen.
+
+| Flow | Paden en gewenste controle |
+|---|---|
+| Catalogus | / → /collections/[slug] → /shop/[slug] → /cart. Controleer varianten, voorraad, prijs en kortingscode. |
+| Content en SEO | /[slug], /robots.txt, /sitemap.xml en /llms.txt. Controleer links, canonical en publieke pagina's. |
+| Account | /register → /verify-email → /login → /account met /profile, /addresses, /wishlist en /orders onder /account. Wachtwoord via /forgot-password → /reset-password. |
+| Bestellen | /cart → /checkout als gast en klant. Verzendtarief, voorraad en betaling controleren. /checkout/confirmation, /checkout/cancelled, /checkout/pay/[token] en /api/mollie/webhook afdekken. |
+| Beheer | /admin, /admin/setup, /admin/overview, /admin/orders/[id] en /admin/orders/[id]/invoice. Controleer rollen, retouren en voorraadherstel. |
+
+Vitest met lege omgevingsconfiguratie gaf 38 geslaagde tests in 6 bestanden. Onder meer schema-installatie, e-mailconfiguratie, checkout, betaalherhaling, voorraad, korting en gedeeltelijke retouren zijn afgedekt. Geen live mail, betalingen of end-to-end browsertest uitgevoerd.
+
+## Openstaande controles
+
+1. Werkelijke hosting, DNS-beheerder, productiehost en eigendom van het beoogde domein bevestigen. De naam is voorlopig.
+2. Werkelijke Neon- en Vercel-abonnementen, database- en rollimieten, compute, kosten en ingestelde hersteltermijn bevestigen. Het streefbedrag is nog geen gevalideerde kostenraming.
+3. Geldigheid en eerder gebruik van de voorbeeldsleutels controleren met de productiebeheerder. Geen wijziging aan Nangarwear of productiegeheimen binnen deze opdracht.

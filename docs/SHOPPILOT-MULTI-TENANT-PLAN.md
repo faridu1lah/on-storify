@@ -1,6 +1,6 @@
 # ShopPilot — implementatieplan voor meerdere webshops
 
-**Status** · Fase 0 in uitvoering. De applicatie is nog niet omgebouwd.
+**Status** · Fase 5 lokaal afgerond. De openstaande controles uit fase 0 en de Vercel-punten uit fase 1 blijven staan.
 
 ShopPilot moet vanuit één beheeromgeving zelfstandige webshops kunnen aanmaken en onderhouden. Nangarwear wordt de eerste bestaande webshop. Iedere winkel heeft een eigen database, domeinen, beheeromgeving, medewerkers, klanten, catalogus, bestellingen, huisstijl, content, e-mail en betaalinstellingen. Alle winkels draaien op dezelfde storefrontcode.
 
@@ -58,20 +58,22 @@ Lokaal draait één PostgreSQL-server via Docker Compose met drie gescheiden dat
 
 - [ ] Leg de huidige versies, hosting, databaseprovider, DNS-beheerder, domeinen, integraties en verantwoordelijken vast.
 - [ ] Controleer Neon-limieten voor databases, rollen, verbindingen, compute en herstel. Controleer Vercel-limieten voor domeinen, API-verzoeken, taken en kosten.
-- [ ] Kies het echte platformdomein, de testomgeving, de regio en het beschikbare budget.
-- [ ] Controleer Node.js- en Prisma-compatibiliteit, PostgreSQL-hoofdversie en extensies. Vergelijk het actuele schema op een herstelde kopie via Prisma-introspectie met de bestaande SQL en migratiehistorie. Inventariseer onder meer partiële en expressie-indexen en NULLS NOT DISTINCT. Behoud waar nodig aangepaste migratie-SQL.
+- [x] Leg het voorlopige platformdomein, de testomgeving, de regio en het budgetdoel vast. Bevestig eigendom en DNS bij de infrastructuurcontrole hierboven.
+- [x] Controleer Node.js- en Prisma-compatibiliteit, PostgreSQL-hoofdversie en extensies. Vergelijk het actuele schema op een herstelde kopie via Prisma-introspectie met de bestaande SQL en migratiehistorie. Inventariseer onder meer partiële en expressie-indexen en NULLS NOT DISTINCT. Behoud waar nodig aangepaste migratie-SQL.
 - [x] Inventariseer gebruik van DATABASE_URL, directe SQL, globale toestand, caches, cookies, statische pagina's, uploads, webhooks en achtergrondtaken.
 - [ ] Controleer het aandachtspunt over eerder blootgestelde credentials uit de roadmap. Vervang nog geldige blootgestelde sleutels en documenteer de afhandeling zonder geheimen op te nemen.
 - [x] Leg referentieaantallen en totalen vast voor gebruikers, producten, varianten, orders, betalingen, afbeeldingen en content.
-- [ ] Leg bestaande URL's en kritieke klantflows vast.
-- [ ] Maak een beveiligde back-up van bestanden en configuratie en test herstel.
+- [x] Leg bestaande URL's en kritieke klantflows vast.
+- [x] Maak een beveiligde back-up van bestanden en configuratie en test herstel.
 - [x] Maak een versleutelde databaseback-up en test herstel in een afgeschermde omgeving zonder live e-mail of betalingen.
-- [ ] Spreek maximaal gegevensverlies, hersteltijd, terugvalcriteria en verantwoordelijke voor de productieovergang af.
+- [x] Spreek maximaal gegevensverlies, hersteltijd, terugvalcriteria en verantwoordelijke voor de productieovergang af.
 - [x] Lees vóór codewijzigingen de relevante gidsen van de geïnstalleerde Next.js-versie in `node_modules/next/dist/docs/`.
 
 **Afgerond wanneer** de bestaande shop reproduceerbaar is, de hersteltest slaagt en de infrastructuurkeuzes zijn vastgelegd.
 
 ## Fase 1 — Monorepo en Vercel
+
+[Installatie en testresultaten](FASE-1.md) · 30 december 2026 · Codex
 
 Beoogde indeling:
 
@@ -97,22 +99,24 @@ package.json
 package-lock.json
 ```
 
-- [ ] Configureer npm workspaces met één lockfile. Verplaats de huidige shop zonder functionele wijzigingen naar `apps/storefront`.
-- [ ] Maak `apps/platform` aan. Geef beide apps eigen configuratie, dependencies, proxy en buildcommando's. Deel alleen daadwerkelijk gedeelde code.
-- [ ] Pas imports, TypeScript-paden, styles, assets, vertalingen, scripts en tests aan. Behoud de migratiehistorie.
-- [ ] Ontkoppel automatische databasewijzigingen via `predev`, `prebuild` en `prestart` van gewone builds en starts. Maak database-installatie expliciet.
+- [x] Configureer npm workspaces met één lockfile. Verplaats de huidige shop zonder functionele wijzigingen naar `apps/storefront`.
+- [x] Maak `apps/platform` aan. Geef beide apps eigen configuratie, dependencies, proxy en buildcommando's. Deel alleen daadwerkelijk gedeelde code.
+- [x] Pas imports, TypeScript-paden, styles, assets, vertalingen, scripts en tests aan. Behoud de migratiehistorie.
+- [x] Ontkoppel automatische databasewijzigingen via `predev`, `prebuild` en `prestart` van gewone builds en starts. Maak database-installatie expliciet.
 - [ ] Configureer [twee Vercel-projecten in dezelfde repository](https://vercel.com/docs/monorepos) met de juiste root directories en detectie van gedeelde wijzigingen.
-- [ ] Scheid lokale, preview- en productiegeheimen. Sluit productiedatabases en live beheer-API's uit van previews.
-- [ ] Voorzie lokale adressen `admin.localhost:3001`, `nangarwear.localhost:3000` en `testshop.localhost:3000`.
-- [ ] Voorzie npm-scripts voor dev, dev:platform, dev:storefront, db:platform:setup, db:tenant:create, db:tenant:migrate, test, typecheck, lint en build. Voeg de databasefuncties toe in hun betreffende fases.
-- [ ] Controleer afzonderlijke builds, lokale starts en preview-deployments. Vergelijk de storefront met de referentie uit fase 0.
+- [x] Scheid de lokale configuraties en controleer de blokkade van productieverbindingen bij previewbuilds.
+- [ ] Controleer de variabelen per project en omgeving in Vercel. Sluit productiedatabases en live beheer-API's uit van previews.
+- [x] Voorzie lokale adressen `admin.localhost:3001`, `nangarwear.localhost:3000` en `testshop.localhost:3000`.
+- [x] Voorzie npm-scripts voor dev, dev:platform, dev:storefront, test, typecheck, lint en build. db:platform:setup, db:tenant:create en db:tenant:migrate volgen in fases 2, 6 en 10.
+- [x] Controleer afzonderlijke builds en lokale starts. Vergelijk de storefront met de referentie uit fase 0.
+- [ ] Controleer beide externe preview-deployments en hun isolatie.
 
 ### Lokale PostgreSQL-server en Prisma
 
-- [ ] Plan [Docker Compose met PostgreSQL](https://docs.docker.com/guides/postgresql/) met dezelfde hoofdversie als productie, een persistent volume, healthcheck via pg_isready en een configureerbare poort op 127.0.0.1. Documenteer lokale waarden in .env.example zonder echte geheimen.
-- [ ] Voorzie npm-scripts db:up, db:down, db:local:setup en db:local:reset. Laat setup wachten op de healthcheck en herhaalbaar databases, beperkte rollen, migraties en testdata inrichten. Laat down het volume behouden. Beperk reset tot bevestigde lokale testdatabases.
-- [ ] Configureer per Prisma-schema een eigen clientuitvoer, migratiemap en expliciete doelverbinding. Genereer beide clients tijdens de build zonder een database te wijzigen. Gebruik dezelfde Prisma-versie voor CLI, clients en adapter.
-- [ ] Documenteer de opstartvolgorde vanaf een lege checkout. Test ook herstart met bestaand volume en een tweede setup zonder dubbele gegevens.
+- [x] Plan [Docker Compose met PostgreSQL](https://docs.docker.com/guides/postgresql/) met dezelfde hoofdversie als productie, een persistent volume, healthcheck via pg_isready en een configureerbare poort op 127.0.0.1. Documenteer lokale waarden in .env.example zonder echte geheimen.
+- [x] Voorzie npm-scripts db:up, db:down, db:local:setup en db:local:reset. Laat setup wachten op de healthcheck en herhaalbaar databases, beperkte rollen, migraties en testdata inrichten. Laat down het volume behouden. Beperk reset tot bevestigde lokale testdatabases.
+- [x] Configureer per Prisma-schema een eigen clientuitvoer, migratiemap en expliciete doelverbinding. Genereer beide clients tijdens de build zonder een database te wijzigen. Gebruik dezelfde Prisma-versie voor CLI, clients en adapter.
+- [x] Documenteer de opstartvolgorde vanaf een lege checkout. Test ook herstart met bestaand volume en een tweede setup zonder dubbele gegevens.
 
 ### Voorgestelde configuratie
 
@@ -130,6 +134,8 @@ Dit zijn voorgestelde namen. Leg vast hoe de storefront uitsluitend de benodigde
 
 ## Fase 2 — Platformdatabase en tenantmodel
 
+[Lokale tests en resultaten](FASE-2.md) · 30 december 2026 · Codex. Baseline alleen op tijdelijke testdatabases gemarkeerd.
+
 | Tabel | Belangrijkste gegevens |
 |---|---|
 | platform_users, platform_sessions | Beheerders, rollen, tweede factor, sessieverval en intrekking |
@@ -143,62 +149,69 @@ Dit zijn voorgestelde namen. Leg vast hoe de storefront uitsluitend de benodigde
 | audit_logs | Actor, actie, doel, tijdstip en resultaat |
 | platform_settings | Platformbrede standaardwaarden |
 
-- [ ] Maak platformschema, versiebeheer, indexen en relaties. Scheid persoonlijke klantgegevens en orderdata van de centrale administratie.
-- [ ] Borg unieke slugs en genormaliseerde hostnames, maximaal één primair domein en één actieve databaseconfiguratie per tenant.
-- [ ] Definieer tenantstatussen `pending → provisioning → setup → active`. Ondersteun ook `failed`, `suspended` en `archived` met gecontroleerd hervatten en heractiveren.
-- [ ] Beperk storefronttoegang tot de minimaal vereiste velden en acties. Scheid platformbeheer, migraties en normale webshopqueries.
-- [ ] Behoud per shop de bestaande tabellen voor gebruikers, bedrijf, producten, collecties, varianten, orders, winkelwagens, kortingen, integraties, afbeeldingen, pagina's, menu's, verzending en setup.
-- [ ] Behoud lokale unieke sleutels voor onder meer e-mail, slug, kortingscode en ordernummer. Voeg geen algemene tenant_id toe aan alle webshoptabellen.
-- [ ] Maak vóór de eerste Prisma-installatie in fase 6 een gecontroleerde [basismigratie](https://www.prisma.io/docs/orm/prisma-migrate/workflows/baselining) voor het bestaande winkelschema. Test op een lege database en een herstelde kopie. Markeer de baseline op bestaande databases pas na schemavergelijking als toegepast via `prisma migrate resolve --applied`. Bewaar de oude SQL-historie.
-- [ ] Registreer twee aparte testshops met verschillende gegevens en overlappende slugs en e-mailadressen.
+- [x] Voeg het npm-script `db:platform:setup` toe en test de expliciete doelverbinding.
+- [x] Maak platformschema, versiebeheer, indexen en relaties. Scheid persoonlijke klantgegevens en orderdata van de centrale administratie.
+- [x] Borg unieke slugs en genormaliseerde hostnames, maximaal één primair domein en één actieve databaseconfiguratie per tenant.
+- [x] Definieer tenantstatussen `pending → provisioning → setup → active`. Ondersteun ook `failed`, `suspended` en `archived` met gecontroleerd hervatten en heractiveren.
+- [x] Beperk storefronttoegang tot de minimaal vereiste velden en acties. Scheid platformbeheer, migraties en normale webshopqueries.
+- [x] Behoud per shop de bestaande tabellen voor gebruikers, bedrijf, producten, collecties, varianten, orders, winkelwagens, kortingen, integraties, afbeeldingen, pagina's, menu's, verzending en setup.
+- [x] Behoud lokale unieke sleutels voor onder meer e-mail, slug, kortingscode en ordernummer. Voeg geen algemene tenant_id toe aan alle webshoptabellen.
+- [x] Maak vóór de eerste Prisma-installatie in fase 6 een gecontroleerde [basismigratie](https://www.prisma.io/docs/orm/prisma-migrate/workflows/baselining) voor het bestaande winkelschema. Test op een lege database en een herstelde kopie. Markeer de baseline op bestaande databases pas na schemavergelijking als toegepast via `prisma migrate resolve --applied`. Bewaar de oude SQL-historie.
+- [x] Registreer twee aparte testshops met verschillende gegevens en overlappende slugs en e-mailadressen.
 
 **Afgerond wanneer** beide testshops onafhankelijk geregistreerd zijn en dubbele domeinclaims en ongeldige statusovergangen worden afgewezen.
 
 ## Fase 3 — Dynamische databaseverbindingen met Prisma
 
-- [ ] Maak één herbruikbare platformclient per proces en een begrensde verzameling webshopclients per serverinstance. Selecteer de adapterverbinding op basis van vertrouwde tenant-ID en configuratieversie. Wijzig nooit een globale DATABASE_URL per request.
-- [ ] Stel [poollimieten en time-outs](https://www.prisma.io/docs/orm/prisma-client/setup-and-configuration/databases-connections/connection-pool) in op de driver. Tel bestaande pg-pools tijdens de overgang mee. Sluit alleen ongebruikte clients na afloop van lopende transacties.
-- [ ] Migreer de bestaande pg-services stapsgewijs naar Prisma Client. Gebruik geparametriseerde raw SQL waar nodig. Vergelijk bedragen, datums, nullwaarden en transacties met de bestaande resultaten. Meng geen losse pg-queries en Prisma-bewerkingen binnen één atomaire transactie.
+[Lokale testhandleiding en resultaten](FASE-3.md) · 30 december 2026 · Codex
 
-- [ ] Vervang de globale pool in `lib/db.ts` door een verbindingslaag die een vertrouwde tenantcontext ontvangt. Behoud bestaande queryhelpers waar mogelijk.
-- [ ] Controleer alle services, transacties, scripts en taken op directe databaseverbindingen. Houd een transactie op dezelfde verbinding.
-- [ ] Gebruik gepoolde verbindingen voor normale verzoeken en directe verbindingen voor installatie en migraties.
-- [ ] Begrens het aantal pools en verbindingen per serverinstance. Open ze pas bij gebruik, sluit inactieve pools en vernieuw ze na sleutelrotatie of verhuizing.
-- [ ] Versleutel verbindingsgegevens, versieer sleutels en houd credentials buiten foutmeldingen, clientbundels en logs.
-- [ ] Gebruik per shop een beperkte SQL-rol. Beperk CONNECT-, schema-, tabel- en standaardrechten, inclusief impliciete PUBLIC-rechten. Houd migratierechten apart.
-- [ ] Test met de rol van A dat verbinding met B mislukt. Test gelijktijdige queries, transacties, pooluitputting en een onbereikbare database.
-- [ ] Laat ontbrekende context of een verbindingsfout veilig stoppen zonder terugval naar Nangarwear of een andere shop.
+- [x] Maak één herbruikbare platformclient per proces en een begrensde verzameling webshopclients per serverinstance. Selecteer de adapterverbinding op basis van vertrouwde tenant-ID en configuratieversie. Wijzig nooit een globale DATABASE_URL per request.
+- [x] Stel [poollimieten en time-outs](https://www.prisma.io/docs/orm/prisma-client/setup-and-configuration/databases-connections/connection-pool) in op de driver. Tel bestaande pg-pools tijdens de overgang mee. Sluit alleen ongebruikte clients na afloop van lopende transacties.
+- [x] Start de stapsgewijze Prisma-migratie met de adressenservice. De overige pg-services delen de tenantpool. Gebruik geparametriseerde raw SQL waar nodig. Vergelijk bedragen, datums, nullwaarden en transacties met de bestaande resultaten. Meng geen losse pg-queries en Prisma-bewerkingen binnen één atomaire transactie.
+
+- [x] Vervang de globale pool in `lib/db.ts` door een verbindingslaag die een vertrouwde tenantcontext ontvangt. Behoud bestaande queryhelpers waar mogelijk.
+- [x] Controleer alle services, transacties, scripts en taken op directe databaseverbindingen. Houd een transactie op dezelfde verbinding.
+- [x] Gebruik gepoolde verbindingen voor normale verzoeken en directe verbindingen voor installatie en migraties.
+- [x] Begrens het aantal pools en verbindingen per serverinstance. Open ze pas bij gebruik, sluit inactieve pools en vernieuw ze na sleutelrotatie of verhuizing.
+- [x] Versleutel verbindingsgegevens, versieer sleutels en houd credentials buiten foutmeldingen, clientbundels en logs.
+- [x] Gebruik per shop een beperkte SQL-rol. Beperk CONNECT-, schema-, tabel- en standaardrechten, inclusief impliciete PUBLIC-rechten. Houd migratierechten apart.
+- [x] Test met de rol van A dat verbinding met B mislukt. Test gelijktijdige queries, transacties, pooluitputting en een onbereikbare database.
+- [x] Laat ontbrekende context of een verbindingsfout veilig stoppen zonder terugval naar Nangarwear of een andere shop.
 
 **Afgerond wanneer** twee testdatabases gelijktijdig correct functioneren en een fout bij A nooit gegevens uit B oplevert.
 
 ## Fase 4 — Tenantselectie, authenticatie en caches
 
+[Lokale controles en migratieaandachtspunten](FASE-4.md) · 30 december 2026 · Codex
+
 Verzoekpad: hostname → geverifieerd domein → tenantstatus → verzoekgebonden context → webshopdatabase → antwoord.
 
-- [ ] Normaliseer de hostname in `proxy.ts` en de serverlaag. Accepteer alleen vertrouwde hostinformatie. Negeer door de client aangeleverde tenant-ID's en interne headers.
-- [ ] Dek storefront, shopadmin, API's, gastcheckout, uploads, metadata en serveracties af. Geef achtergrondtaken expliciet een gecontroleerde tenantcontext.
-- [ ] Geef onbekende domeinen een foutpagina. Scherm setup af, toon onderhoud bij blokkering en weiger toegang tot gearchiveerde winkels. Houd noodzakelijke betaalcallbacks apart bereikbaar.
-- [ ] Vermijd globale variabelen voor de huidige tenant. Test parallelle requests en hergebruikte serverinstances.
-- [ ] Bind in `lib/auth.ts` en `lib/auth-guard.ts` gebruiker, tenant, rol, sessie-ID en vervaltijd aan iedere sessie. Controleer deze bij elk beveiligd verzoek.
-- [ ] Scheid platform- en shopsleutels. Gebruik hostgebonden cookies, origincontroles, intrekbare sessies en tenantgebonden reset- en verificatietokens.
-- [ ] Pas `lib/server-cache.ts`, `lib/cache-config.ts` en `lib/revalidate-storefront.ts` aan. Gebruik bijvoorbeeld `tenant:{id}:admin-shipping-rules` en ververs alleen de betrokken shop.
-- [ ] Controleer Next.js- en CDN-caches, afbeeldingen, menu's, homepage, metadata, sitemap en browseropslag. Render dynamisch zolang cache-isolatie niet is bewezen.
-- [ ] Pas `lib/rate-limit.ts`, `lib/secrets.ts`, `app/layout.tsx` en relevante services aan. Controleer statische merkverwijzingen en instellingen per shop.
-- [ ] Test dezelfde URL op twee hosts met verschillende prijzen, branding, verzendregels en accounts, ook na wijzigingen en bij warme caches.
+- [x] Normaliseer de hostname in `proxy.ts` en de serverlaag. Accepteer alleen vertrouwde hostinformatie. Negeer door de client aangeleverde tenant-ID's en interne headers.
+- [x] Dek storefront, shopadmin, API's, gastcheckout, uploads, metadata en serveracties af. Geef achtergrondtaken expliciet een gecontroleerde tenantcontext.
+- [x] Geef onbekende domeinen een foutpagina. Scherm setup af, toon onderhoud bij blokkering en weiger toegang tot gearchiveerde winkels. Houd noodzakelijke betaalcallbacks apart bereikbaar.
+- [x] Vermijd globale variabelen voor de huidige tenant. Test parallelle requests en hergebruikte serverinstances.
+- [x] Bind in `lib/auth.ts` en `lib/auth-guard.ts` gebruiker, tenant, rol, sessie-ID en vervaltijd aan iedere sessie. Controleer deze bij elk beveiligd verzoek.
+- [x] Scheid platform- en shopsleutels. Gebruik hostgebonden cookies, origincontroles, intrekbare sessies en tenantgebonden reset- en verificatietokens.
+- [x] Pas `lib/server-cache.ts`, `lib/cache-config.ts` en `lib/revalidate-storefront.ts` aan. Gebruik bijvoorbeeld `tenant:{id}:admin-shipping-rules` en ververs alleen de betrokken shop.
+- [x] Controleer Next.js- en CDN-caches, afbeeldingen, menu's, homepage, metadata, sitemap en browseropslag. Render dynamisch zolang cache-isolatie niet is bewezen.
+- [x] Pas `lib/rate-limit.ts`, `lib/secrets.ts`, `app/layout.tsx` en relevante services aan. Controleer statische merkverwijzingen en instellingen per shop.
+- [x] Test dezelfde URL op twee hosts met verschillende prijzen, branding, verzendregels en accounts, ook na wijzigingen en bij warme caches.
 
 **Afgerond wanneer** dezelfde applicatie twee volledig gescheiden shops bedient, inclusief login, API en cache.
 
 ## Fase 5 — Superadmin en tenantbeheer
 
-- [ ] Bouw afzonderlijke platformlogin met verplichte tweede factor, sessiebeheer, autorisatie, rate limiting en auditlog. Start alleen met Superadmin. Reserveer Support, Developer en Finance voor later.
-- [ ] Maak een dashboard met aantallen per status, openstaande domeincontroles, mislukte installaties, beschikbare migraties en recente acties.
-- [ ] Bouw navigatie voor webshops, uitnodigingen, domeinen, verificaties, databases, migraties, achtergrondtaken, systeemstatus, platformgebruikers, activiteiten en instellingen.
-- [ ] Bouw een doorzoekbare en gepagineerde webshoplijst met filters, sortering, domein, schemaversie en status.
-- [ ] Maak de detailpagina met overzicht, domeinen, database, instellingen, activiteiten, uitnodigingen en functies. Open shopadmin via normale authenticatie.
-- [ ] Maak een formulier met bedrijfsnaam, eigenaar, e-mail, subdomein, optioneel klantdomein, taal, valuta, uitnodigingskeuze en optionele voorbeeldproducten.
-- [ ] Valideer e-mail, taal, valuta, unieke slug, hostname en dubbele aanvragen. Reserveer minimaal admin, api, www, mail, support, platform en hooks.
-- [ ] Ondersteun wijzigen, blokkeren, heractiveren en archiveren. Stop bij blokkering nieuwe orders en behoud bestaande transactieverwerking.
-- [ ] Definieer gecontroleerde verwijdering na archivering, export, controle van bewaarplichten en open processen, dubbele bevestiging, ontkoppeling van domeinen, intrekken van rollen en opruimen van database en bestanden. Registreer het resultaat.
+[Lokale toegang, tests en verwijderprocedure](FASE-5.md) · 30 december 2026 · Codex
+
+- [x] Bouw afzonderlijke platformlogin met verplichte tweede factor, sessiebeheer, autorisatie, rate limiting en auditlog. Start alleen met Superadmin. Reserveer Support, Developer en Finance voor later.
+- [x] Maak een dashboard met aantallen per status, openstaande domeincontroles, mislukte installaties, beschikbare migraties en recente acties.
+- [x] Bouw navigatie voor webshops, uitnodigingen, domeinen, verificaties, databases, migraties, achtergrondtaken, systeemstatus, platformgebruikers, activiteiten en instellingen.
+- [x] Bouw een doorzoekbare en gepagineerde webshoplijst met filters, sortering, domein, schemaversie en status.
+- [x] Maak de detailpagina met overzicht, domeinen, database, instellingen, activiteiten, uitnodigingen en functies. Open shopadmin via normale authenticatie.
+- [x] Maak een formulier met bedrijfsnaam, eigenaar, e-mail, subdomein, optioneel klantdomein, taal, valuta, uitnodigingskeuze en optionele voorbeeldproducten.
+- [x] Valideer e-mail, taal, valuta, unieke slug, hostname en dubbele aanvragen. Reserveer minimaal admin, api, www, mail, support, platform en hooks.
+- [x] Ondersteun wijzigen, blokkeren, heractiveren en archiveren. Stop bij blokkering nieuwe orders en behoud bestaande transactieverwerking.
+- [x] Definieer gecontroleerde verwijdering na archivering, export, controle van bewaarplichten en open processen, dubbele bevestiging, ontkoppeling van domeinen, intrekken van rollen en opruimen van database en bestanden. Registreer het resultaat.
 
 **Afgerond wanneer** een bevoegde beheerder testshops kan beheren en iedere gevoelige actie controleerbaar is. Installatie, domeinen en migraties worden in de volgende fasen aangesloten.
 
@@ -208,6 +221,7 @@ Gebruik de [Neon API voor databases](https://neon.com/docs/reference/api/branche
 
 ### Installatievolgorde per tenant
 
+- [ ] Voeg het npm-script `db:tenant:create` toe en test de expliciete doelverbinding.
 - [ ] Valideer de aanvraag opnieuw op de server. Registreer tenant, subdomein en unieke installatieopdracht atomair.
 - [ ] Start een duurzame taak met status `provisioning`. Toon per stap voortgang, tijdstip en veilige foutmelding in de superadmin.
 - [ ] Maak via Neon een database met een stabiele interne naam op basis van de tenant-ID. Controleer bestaande resources bij een herhaling.
@@ -273,6 +287,7 @@ Gebruik de [Neon API voor databases](https://neon.com/docs/reference/api/branche
 
 ## Fase 10 — Migratiebeheer en achtergrondtaken
 
+- [ ] Voeg het npm-script `db:tenant:migrate` toe en test de expliciete doelverbinding.
 - [ ] Kies de definitieve duurzame taakverwerking en bouw voort op de installatieopdrachten uit fase 6. Leg taak-ID, tenant, status, pogingen, tijdstippen, fout en hervatpunt vast.
 - [ ] Voorkom dubbele verwerking met unieke opdrachten en vergrendeling per doel. Implementeer begrensde retries met oplopende wachttijd en handmatige hervatting.
 - [ ] Plan installaties en uitnodigingen direct, open DNS- en SSL-controles periodiek, migraties per release of op aanvraag, gezondheid periodiek en uitnodigingsopruiming en back-upcontrole dagelijks.
@@ -322,6 +337,7 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 
 ### Voorbereiding
 
+- [ ] Test op de afgeschermde kopie de omzetting van bestaande 2FA- en integratiegeheimen naar enc:v2 per winkel. Controleer login, nieuwe links en herstel met de oude sleutel vóór omschakeling.
 - [ ] Herhaal de nulmeting en maak een actuele, geteste back-up. Leg de bestaande deployment, configuratie, domeinkoppelingen en terugvalroute vast.
 - [ ] Registreer Nangarwear als eerste productietenant. Koppel de bestaande database met beperkte rechten of plan een gecontroleerde kopie met schrijfpauze en eindsynchronisatie.
 - [ ] Controleer schemaversie, bestaande setupstatus, eigenaar, domeinen, e-mail, Mollie en oude callbacks. Voorkom dubbele beheerders en uitnodigingen.

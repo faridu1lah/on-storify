@@ -1,0 +1,433 @@
+generator client {
+  previewFeatures = ["partialIndexes"]
+  provider = "prisma-client"
+  output   = "./generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model addresses {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String   @db.Uuid
+  label      String
+  name       String
+  street     String
+  city       String
+  state      String
+  zip        String
+  country    String
+  phone      String
+  is_default Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id], map: "idx_addresses_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model cart_items {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cart_id          String            @db.Uuid
+  product_id       String            @db.Uuid
+  variant_id       String?           @db.Uuid
+  quantity         Int
+  created_at       DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime          @default(now()) @db.Timestamptz(6)
+  carts            carts             @relation(fields: [cart_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  products         products          @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  product_variants product_variants? @relation(fields: [variant_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([cart_id, product_id, variant_id])
+  @@index([cart_id], map: "idx_cart_items_cart_id")
+}
+
+model carts {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String       @unique @db.Uuid
+  created_at DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at DateTime     @default(now()) @db.Timestamptz(6)
+  cart_items cart_items[]
+  users      users        @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model collections {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String      @unique
+  title       String
+  subtitle    String
+  description String
+  image       String
+  is_active   Boolean     @default(true)
+  created_at  DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime    @default(now()) @db.Timestamptz(6)
+  discounts   discounts[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model company {
+  id                                                        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  public_url                                                String?
+  name                                                      String
+  description                                               String
+  currency                                                  String           @default("EUR")
+  default_language                                          String           @default("en")
+  products_per_row                                          Int              @default(3)
+  cart_behavior                                             String           @default("drawer")
+  payment_methods                                           String[]         @default(["cod"])
+  delivery_countries                                        String[]         @default(["BE", "NL"])
+  logo_image_id                                             String?          @db.Uuid
+  favicon_image_id                                          String?          @db.Uuid
+  social_links                                              Json             @default("{}")
+  contact_email                                             String           @default("")
+  order_notification_email                                  String           @default("")
+  contact_phone                                             String           @default("")
+  contact_address                                           String           @default("")
+  contact_hours                                             String           @default("")
+  primary_color                                             String           @default("#771b34")
+  accent_color                                              String           @default("#c9a96e")
+  background_color                                          String           @default("#faf8f5")
+  updated_at                                                DateTime         @default(now()) @db.Timestamptz(6)
+  uploaded_images_company_favicon_image_idTouploaded_images uploaded_images? @relation("company_favicon_image_idTouploaded_images", fields: [favicon_image_id], references: [id], onUpdate: NoAction)
+  uploaded_images_company_logo_image_idTouploaded_images    uploaded_images? @relation("company_logo_image_idTouploaded_images", fields: [logo_image_id], references: [id], onUpdate: NoAction)
+}
+
+model custom_pages {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug             String   @unique
+  title            String
+  hero_image       String   @default("")
+  hero_description String   @default("")
+  content          String
+  is_full_width    Boolean  @default(false)
+  show_hero        Boolean  @default(true)
+  is_published     Boolean  @default(false)
+  is_home_page     Boolean  @default(false)
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime @default(now()) @db.Timestamptz(6)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model discounts {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String       @unique
+  type             String       @default("percent")
+  value            Decimal      @db.Decimal(10, 2)
+  min_total        Decimal?     @db.Decimal(10, 2)
+  is_active        Boolean      @default(true)
+  show_in_popup    Boolean      @default(false)
+  collection_id    String?      @db.Uuid
+  promotional_text String?
+  starts_at        DateTime?    @db.Timestamptz(6)
+  ends_at          DateTime?    @db.Timestamptz(6)
+  created_at       DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime     @default(now()) @db.Timestamptz(6)
+  collections      collections? @relation(fields: [collection_id], references: [id], onUpdate: NoAction)
+}
+
+model email_outbox {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  to_email   String
+  subject    String
+  body       String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model integration_settings {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider   String   @unique(map: "integration_settings_unique_provider", where: raw("(provider <> 'custom_footer_script'::text)"))
+  enabled    Boolean  @default(false)
+  config     Json     @default("{}")
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model menu_items {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  menu_id          String       @db.Uuid
+  label            String
+  link_type        String       @default("custom")
+  href             String       @default("")
+  page_slug        String?
+  collection_slug  String?
+  parent_id        String?      @db.Uuid
+  sort_order       Int          @default(0)
+  is_active        Boolean      @default(true)
+  created_at       DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime     @default(now()) @db.Timestamptz(6)
+  menus            menus        @relation(fields: [menu_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  menu_items       menu_items?  @relation("menu_itemsTomenu_items", fields: [parent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  other_menu_items menu_items[] @relation("menu_itemsTomenu_items")
+}
+
+model menus {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String
+  placement  String       @unique(map: "menus_single_footer_idx", where: raw("(placement = 'footer'::text)")) @default("unassigned")
+  created_at DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at DateTime     @default(now()) @db.Timestamptz(6)
+  menu_items menu_items[]
+}
+
+model navigation_items {
+  id                     String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  label                  String
+  link_type              String             @default("custom")
+  href                   String             @default("")
+  page_slug              String?
+  collection_slug        String?
+  parent_id              String?            @db.Uuid
+  menu_location          String             @default("header")
+  group_label            String?
+  sort_order             Int                @default(0)
+  is_active              Boolean            @default(true)
+  created_at             DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime           @default(now()) @db.Timestamptz(6)
+  navigation_items       navigation_items?  @relation("navigation_itemsTonavigation_items", fields: [parent_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  other_navigation_items navigation_items[] @relation("navigation_itemsTonavigation_items")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model order_items {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  order_id           String            @db.Uuid
+  product_id         String?           @db.Uuid
+  name               String
+  image              String
+  variant_id         String?           @db.Uuid
+  variant_label      String            @default("")
+  quantity           Int
+  price              Decimal           @db.Decimal(10, 2)
+  created_at         DateTime          @default(now()) @db.Timestamptz(6)
+  returned_quantity  Int               @default(0)
+  restocked_quantity Int               @default(0)
+  orders             orders            @relation(fields: [order_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  products           products?         @relation(fields: [product_id], references: [id], onUpdate: NoAction)
+  product_variants   product_variants? @relation(fields: [variant_id], references: [id], onUpdate: NoAction)
+  product_reviews    product_reviews[]
+
+  @@index([order_id], map: "idx_order_items_order_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model orders {
+  id                         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  order_number               String        @unique
+  user_id                    String        @db.Uuid
+  status                     String
+  total                      Decimal       @db.Decimal(10, 2)
+  shipping_cost              Decimal       @default(0) @db.Decimal(10, 2)
+  discount_code              String?
+  discount_amount            Decimal       @default(0) @db.Decimal(10, 2)
+  payment_method             String        @default("cod")
+  payment_status             String        @default("pending")
+  payment_provider           String?
+  payment_provider_id        String?
+  paid_at                    DateTime?     @db.Timestamptz(6)
+  order_confirmation_sent_at DateTime?     @db.Timestamptz(6)
+  payment_retry_token        String?
+  payment_retry_expires      DateTime?     @db.Timestamptz(6)
+  payment_retry_sent_at      DateTime?     @db.Timestamptz(6)
+  shipping_address           String
+  tracking_number            String?
+  created_at                 DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime      @default(now()) @db.Timestamptz(6)
+  checkout_key               String?       @unique(map: "orders_checkout_key_unique", where: raw("(checkout_key IS NOT NULL)")) @db.Uuid
+  confirmation_due_at        DateTime?     @db.Timestamptz(6)
+  confirmation_attempts      Int           @default(0)
+  order_items                order_items[]
+  users                      users         @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id], map: "idx_orders_user_id")
+  @@index([confirmation_due_at], map: "orders_confirmation_due", where: raw("((confirmation_due_at IS NOT NULL) AND (order_confirmation_sent_at IS NULL))"))
+}
+
+model product_option_values {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  option_id       String          @db.Uuid
+  label           String
+  color_code      String?
+  position        Int             @default(0)
+  created_at      DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime        @default(now()) @db.Timestamptz(6)
+  product_options product_options @relation(fields: [option_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([option_id, label])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model product_options {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                  String                  @unique
+  type                  String                  @default("text")
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  product_option_values product_option_values[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model product_reviews {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  product_id    String      @db.Uuid
+  user_id       String      @db.Uuid
+  order_item_id String      @db.Uuid
+  rating        Int
+  title         String      @default("")
+  content       String
+  status        String      @default("approved")
+  created_at    DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime    @default(now()) @db.Timestamptz(6)
+  order_items   order_items @relation(fields: [order_item_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  products      products    @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users         users       @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([user_id, product_id])
+  @@index([product_id, status, created_at(sort: Desc)], map: "idx_product_reviews_product_status")
+  @@index([status, created_at(sort: Desc)], map: "idx_product_reviews_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model product_variants {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  product_id    String        @db.Uuid
+  option_values Json          @default("{}")
+  sku           String?
+  price         Decimal       @db.Decimal(10, 2)
+  stock         Int           @default(0)
+  created_at    DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime      @default(now()) @db.Timestamptz(6)
+  cart_items    cart_items[]
+  order_items   order_items[]
+  products      products      @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([product_id, option_values])
+}
+
+model products {
+  sku              String?
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug             String             @unique
+  name             String
+  price            Decimal            @db.Decimal(10, 2)
+  original_price   Decimal?           @db.Decimal(10, 2)
+  collection_slug  String
+  images           String[]
+  image_alts       String[]           @default([])
+  tags             String[]           @default([])
+  stock            Int                @default(0)
+  description      String
+  seo_title        String?
+  seo_description  String?
+  details          Json
+  is_featured      Boolean            @default(false)
+  is_new           Boolean            @default(false)
+  is_bestseller    Boolean            @default(false)
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime           @default(now()) @db.Timestamptz(6)
+  cart_items       cart_items[]
+  order_items      order_items[]
+  product_reviews  product_reviews[]
+  product_variants product_variants[]
+  wishlists        wishlists[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model rate_limits {
+  bucket        String   @id
+  window_start  DateTime @default(now()) @db.Timestamptz(6)
+  request_count Int      @default(1)
+}
+
+model shipping_rules {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  country_code String?
+  state_code   String?
+  min_total    Decimal? @db.Decimal(10, 2)
+  max_total    Decimal? @db.Decimal(10, 2)
+  cost         Decimal  @default(0) @db.Decimal(10, 2)
+  is_active    Boolean  @default(true)
+  sort_order   Int      @default(0)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([country_code, state_code, sort_order], map: "idx_shipping_rules_scope")
+}
+
+model shop_setup {
+  id           Int       @id
+  completed_at DateTime? @db.Timestamptz(6)
+  completed_by String?   @db.Uuid
+  updated_at   DateTime  @default(now()) @db.Timestamptz(6)
+  users        users?    @relation(fields: [completed_by], references: [id], onUpdate: NoAction)
+}
+
+model uploaded_images {
+  id                                                String    @id @db.Uuid
+  name                                              String    @default("")
+  content_type                                      String
+  width                                             Int       @default(0)
+  height                                            Int       @default(0)
+  data                                              Bytes
+  created_at                                        DateTime  @default(now()) @db.Timestamptz(6)
+  company_company_favicon_image_idTouploaded_images company[] @relation("company_favicon_image_idTouploaded_images")
+  company_company_logo_image_idTouploaded_images    company[] @relation("company_logo_image_idTouploaded_images")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model shop_sessions {
+  id String @id @db.Uuid
+  user_id String @db.Uuid
+  expires_at DateTime @db.Timestamptz(6)
+  users users @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expires_at], map: "shop_sessions_expiry")
+  @@index([user_id], map: "shop_sessions_user")
+}
+
+model users {
+  shop_sessions shop_sessions[]
+  id                    String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                 String            @unique
+  password_hash         String
+  name                  String
+  sku                   String?
+  phone                 String?
+  role                  String            @default("customer")
+  scopes                String[]          @default([])
+  session_version       Int               @default(0)
+  email_verified        Boolean           @default(false)
+  newsletter_subscribed Boolean           @default(false)
+  email_verify_token    String?
+  email_verify_expires  DateTime?         @db.Timestamptz(6)
+  pending_email         String?
+  pending_email_token   String?
+  pending_email_expires DateTime?         @db.Timestamptz(6)
+  reset_token           String?
+  reset_expires         DateTime?         @db.Timestamptz(6)
+  two_factor_enabled    Boolean           @default(false)
+  two_factor_secret     String?
+  created_at            DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime          @default(now()) @db.Timestamptz(6)
+  addresses             addresses[]
+  carts                 carts?
+  orders                orders[]
+  product_reviews       product_reviews[]
+  shop_setup            shop_setup[]
+  wishlists             wishlists[]
+}
+
+model wishlists {
+  user_id    String   @db.Uuid
+  product_id String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  products   products @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, product_id])
+}
+
+
