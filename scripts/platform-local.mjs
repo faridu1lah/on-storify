@@ -60,7 +60,7 @@ export async function setupPlatform(sql, registerShops) {
     GRANT SELECT ON storefront_routes TO platform_dev_reader;
     GRANT SELECT, INSERT, UPDATE, DELETE ON platform_users, platform_sessions, tenants, tenant_domains,
       tenant_databases, tenant_features, tenant_invitations, provisioning_jobs, provisioning_steps,
-      migration_runs, platform_settings, platform_login_limits TO platform_dev_app;
+      migration_runs, maintenance_jobs, platform_settings, platform_login_limits TO platform_dev_app;
     GRANT SELECT, INSERT ON audit_logs TO platform_dev_app;
     REVOKE DELETE ON tenants FROM platform_dev_app;
   `)
@@ -70,6 +70,8 @@ export async function setupPlatform(sql, registerShops) {
   const setting = version === "v1" ? "TENANT_CREDENTIALS_KEY" : "TENANT_CREDENTIALS_KEY_"+version.toUpperCase()
   const key = addSetting("apps/platform/.env.local",setting,randomBytes(32).toString("hex"))
   const store = "apps/storefront/.env.local"
+  const domainKey=addSetting("apps/platform/.env.local","DOMAIN_API_SECRET",randomBytes(32).toString("hex"))
+  if(addSetting(store,"DOMAIN_API_SECRET",domainKey)!==domainKey)throw Error("Lokale domeinsleutels verschillen")
   if (addSetting(store,setting,key)!==key ||
       addSetting(store,"PLATFORM_DATABASE_READ_URL",url(db,reader))!==url(db,reader))
     throw Error("Lokale platforminstellingen verschillen")
@@ -79,14 +81,14 @@ export async function setupPlatform(sql, registerShops) {
     for (const [slug,shop,name] of [["nangarwear","tenant_a_dev","Nangarwear demo"],["testshop","tenant_b_dev","Testshop demo"]]) {
       const row = await c.query("INSERT INTO tenants(name,slug,owner_email) VALUES ($1,$2,$3) ON CONFLICT(slug) DO NOTHING RETURNING id",[name,slug,slug+"@example.test"])
       if (!row.rowCount) {
-        await c.query("UPDATE tenant_databases SET schema_version='0009' WHERE provider='docker' AND project_id='on-storify-dev' AND database_name=$1 AND schema_version='0008'",[shop])
+        await c.query("UPDATE tenant_databases SET schema_version='0011' WHERE provider='docker' AND project_id='on-storify-dev' AND database_name=$1 AND schema_version IN ('0008','0009','0010')",[shop])
         continue
       }
       const id = row.rows[0].id
       await c.query("UPDATE tenants SET status='provisioning' WHERE id=$1",[id])
       await c.query("INSERT INTO tenant_domains(tenant_id,hostname,type,is_primary,status,verified_at) VALUES ($1,$2,'subdomain',true,'active',now())",[id,slug+".localhost"])
       await c.query(`INSERT INTO tenant_databases(tenant_id,provider,project_id,branch_id,database_name,database_role,encrypted_connection_url,schema_version,status)
-        VALUES ($1,'docker','on-storify-dev','local',$2,$3,$4,'0009','active')`,[id,shop,shop+"_app",encrypt(url(shop),key,id,version)])
+        VALUES ($1,'docker','on-storify-dev','local',$2,$3,$4,'0011','active')`,[id,shop,shop+"_app",encrypt(url(shop),key,id,version)])
       await c.query("UPDATE tenants SET status='setup' WHERE id=$1",[id])
       await c.query("UPDATE tenants SET status='active' WHERE id=$1",[id])
     }

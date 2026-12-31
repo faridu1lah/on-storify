@@ -1,5 +1,6 @@
 "use client"
 
+import type { SetupDraft } from "@/lib/setup-draft"
 import { useShopUrl } from "@/components/admin/shop-url-field"
 import { setupDestination, setupRateSchema, type SetupRate } from "@/lib/setup-shipping"
 import type { AdminShippingRule } from "@/lib/services/shipping-rules.service"
@@ -26,6 +27,8 @@ type SetupHomePage = {
 }
 
 type SetupSettings = {
+  contactEmail:string
+  orderNotificationEmail:string
   publicUrl: string
   name: string
   description: string
@@ -57,6 +60,8 @@ type SetupFooterSection = {
 }
 
 type Props = {
+  managed:boolean
+  draft?:SetupDraft
   shippingRules: AdminShippingRule[]
   initialStatus: {
     wizardCompleted: boolean
@@ -95,6 +100,7 @@ const progressRadius = 26
 const progressCircumference = 2 * Math.PI * progressRadius
 
 export function SetupWizardScreen({
+  managed,draft,
   shippingRules,
   initialStatus,
   initialSettings,
@@ -107,9 +113,11 @@ export function SetupWizardScreen({
   const submitIntentRef = useRef(false)
   const logoInputRef = useRef<HTMLInputElement | null>(null)
   const faviconInputRef = useRef<HTMLInputElement | null>(null)
-  const [currentStepIndex, setCurrentStepIndex] = useState(0)
+  const [currentStepIndex, setCurrentStepIndex] = useState(draft?.step??0)
   const shopUrl = useShopUrl(initialSettings.publicUrl)
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<SetupDraft["form"]>(draft?.form??{
+    contactEmail:initialSettings.contactEmail,
+    orderNotificationEmail:initialSettings.orderNotificationEmail,
     name: initialSettings.name,
     description: initialSettings.description,
     currency: initialSettings.currency,
@@ -130,7 +138,7 @@ export function SetupWizardScreen({
         ? initialHeaderMenuItems
         : [{ id: createClientId("header-link"), label: "Shop", href: "/shop" }],
     footerSections:
-      initialFooterSections.length > 0
+      initialFooterSections.some(section=>section.links.length>0)
         ? initialFooterSections
         : [
             {
@@ -155,7 +163,7 @@ export function SetupWizardScreen({
     /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(form.accentColor) &&
     /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(form.backgroundColor)
   const [rates, setRates] = useState<Record<string, { cost: string; max: string }>>(() =>
-    Object.fromEntries(shippingRules.filter(rule => rule.countryCode && rule.isActive && !rule.stateCode)
+    draft?.rates??Object.fromEntries(shippingRules.filter(rule => rule.countryCode && rule.isActive && !rule.stateCode)
       .map(rule => [rule.countryCode, { cost: String(rule.cost), max: String(rule.maxTotal ?? "") }]))
   )
   const shippingRates: SetupRate[] = []
@@ -172,7 +180,7 @@ export function SetupWizardScreen({
     const valid = advanced ? covered : useFallback || parsed.success
     return { country, advanced, draft, valid, useFallback }
   })
-  const settingsValid = form.paymentMethods.length > 0 && destinations.length > 0 && destinations.every(item => item.valid)
+  const settingsValid = (!managed||[form.contactEmail,form.orderNotificationEmail].every(v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))) && form.paymentMethods.length > 0 && destinations.length > 0 && destinations.every(item => item.valid)
   const homepageValid = Boolean(form.homePageId)
   const menusValid =
     form.headerMenuItems.length > 0 &&
@@ -214,7 +222,7 @@ export function SetupWizardScreen({
     const response = await fetch("/api/admin/setup", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, publicUrl: shopUrl.origin, shippingRates }),
+      body: JSON.stringify({ ...form, contactEmail:form.contactEmail||undefined,orderNotificationEmail:form.orderNotificationEmail||undefined, publicUrl: shopUrl.origin, shippingRates }),
     }).catch(() => null)
 
     setSaving(false)
@@ -225,7 +233,7 @@ export function SetupWizardScreen({
       return
     }
 
-    router.push("/admin/overview")
+    router.push(managed?"/admin/publish":"/admin/overview")
     router.refresh()
   }
 
@@ -375,8 +383,17 @@ export function SetupWizardScreen({
     }))
   }
 
-  function goNext() {
+  async function saveProgress(step:number){
+    if(!managed)return true
+    setSaving(true)
+    const result=await fetch("/api/admin/setup/draft",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({form,rates,step})}).catch(()=>null)
+    setSaving(false)
+    setMessage(result?.ok?"":"Opslaan mislukt. Controleer je verbinding.")
+    return Boolean(result?.ok)
+  }
+  async function goNext() {
     if (!currentStepValid() || currentStepIndex === steps.length - 1) return
+    if(!await saveProgress(currentStepIndex+1))return
     setCurrentStepIndex((prev) => Math.min(prev + 1, steps.length - 1))
   }
 
@@ -466,7 +483,7 @@ export function SetupWizardScreen({
                         onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
                       />
                     </div>
-                    {shopUrl.field}
+                    {managed?<p>Winkeladres · {shopUrl.origin}</p>:shopUrl.field}
                     <div className="space-y-2">
                       <label className="text-xs font-medium uppercase tracking-[0.22em] text-muted-foreground">{ta("description")}</label>
                       <textarea
@@ -611,6 +628,7 @@ export function SetupWizardScreen({
                       </select>
                     </div>
                     <div className="space-y-2">
+                      <label className="grid gap-2">Taal<select value={form.defaultLanguage} className="h-12 border bg-white px-4" onChange={event=>setForm({...form,defaultLanguage:event.target.value as SiteLanguage})}><option value="nl">Nederlands</option><option value="en">English</option></select></label>
                       <label className="text-xs font-medium uppercase tracking-[0.22em] text-muted-foreground">{ta("cartBehavior")}</label>
                       <select
                         className="h-12 w-full rounded-none border bg-white px-4 text-sm"
@@ -693,6 +711,10 @@ export function SetupWizardScreen({
                 </section>
               ) : null}
 
+              {currentStep.id==="settings"&&managed&&<section className="grid gap-4 md:grid-cols-2">
+              <label>Contactadres<input type="email" value={form.contactEmail} onChange={e=>setForm({...form,contactEmail:e.target.value})} className="block h-12 w-full border bg-white px-4"/></label>
+              <label>Bestelmeldingen<input type="email" value={form.orderNotificationEmail} onChange={e=>setForm({...form,orderNotificationEmail:e.target.value})} className="block h-12 w-full border bg-white px-4"/></label>
+              </section>}
               {currentStep.id === "home" ? (
                 <section className="space-y-6">
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
@@ -854,6 +876,7 @@ export function SetupWizardScreen({
                 </section>
               ) : null}
 
+              {managed&&<Button type="button" className="mt-5" variant="outline" disabled={saving||uploading} onClick={async()=>{if(await saveProgress(currentStepIndex))setMessage("Voortgang opgeslagen.")}}>Tussentijds opslaan</Button>}
               {message ? <p className="mt-6 text-sm text-destructive">{message}</p> : null}
 
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
@@ -878,7 +901,7 @@ export function SetupWizardScreen({
                       className="rounded-2xl px-8 py-6 text-base text-white"
                       style={{ backgroundColor: form.primaryColor }}
                     >
-                      {saving ? ta("saving") : initialStatus.wizardCompleted ? ta("saveChanges") : ta("completeSetup")}
+                      {saving ? ta("saving") : managed?"Naar publicatiecontrole":initialStatus.wizardCompleted ? ta("saveChanges") : ta("completeSetup")}
                     </Button>
                   )}
                 </div>

@@ -7,6 +7,8 @@ const { absoluteUrl, buildMetadata } = createSeo("https://store.example")
 it("keeps a branded title and shares the canonical URL", () => {
   const metadata = buildMetadata({ title: "Home | Shop", siteName: "Shop", path: "/home", canonicalPath: "/" })
   expect(metadata.title).toEqual({ absolute: "Home | Shop" })
+  expect(metadata.alternates?.canonical).toBe("https://store.example/")
+  expect(()=>buildMetadata({canonicalPath:"//other.example/path"})).toThrow()
   expect(metadata.openGraph?.url).toBe(absoluteUrl("/"))
   expect(buildMetadata({ title: "Home", siteName: "Shop" }).title).toBe("Home")
 })

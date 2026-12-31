@@ -17,7 +17,7 @@ Open [platformbeheer](http://admin.localhost:3001/login). Gebruik bij elke aanme
 ## Zelf controleren
 
 1. Open Webshops en zoek Testshop demo. Open Shopadmin en controleer dat de winkel een eigen login vraagt. Blokkeer deze demo en bezoek [de winkel](http://testshop.localhost:3000). Controleer na heractivering opnieuw.
-2. Vraag een nieuwe testwinkel aan met een unieke slug. De domeinen, installatiekeuzes en taak worden samen geregistreerd. De taak blijft wachten. Er wordt geen database aangemaakt, domein gekoppeld of e-mail verzonden. Functies, taal, valuta en eigenaar zijn vooralsnog platforminstellingen.
+2. Vraag een nieuwe testwinkel aan met een unieke slug. De domeinen, installatiekeuzes en taak worden samen geregistreerd. Zonder de [installatieworker uit fase 6](FASE-6.md) blijft de taak wachten. Start die worker alleen als je ook een database wilt aanmaken. Functies, taal, valuta en eigenaar zijn vooralsnog platforminstellingen.
 3. Wijzig de registratie en controleer Activiteiten. Archiveer alleen de zelf aangemaakte aanvraag met slug en vinkje. Archiveren is onomkeerbaar in de interface. De taak wordt geannuleerd, open uitnodigingen worden ingetrokken en de gegevens blijven bewaard. Houd een winkel met lopende betalingen geblokkeerd tot de afhandeling klaar is. Archiveren stopt ook de callbacks.
 
 ## Tests

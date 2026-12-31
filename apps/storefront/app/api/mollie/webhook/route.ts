@@ -20,12 +20,12 @@ export async function POST(request: Request) {
 
     const result = await fetchOrderNumberByPaymentId(paymentId)
     if (result) {
-      await syncMolliePaymentForOrder(result)
+      await syncMolliePaymentForOrder(result, paymentId)
     }
 
     return NextResponse.json({ ok: true })
-  } catch (error) {
-    console.error("Mollie webhook sync failed", error)
+  } catch {
+    console.error("Mollie webhook sync failed")
     return NextResponse.json({ ok: false }, { status: 503 })
   }
 }

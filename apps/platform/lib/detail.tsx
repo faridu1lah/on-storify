@@ -80,7 +80,10 @@ export function ShopForm({ shop }: { shop?: Shop }) {
             <input type="checkbox" name="samples" />
             Voorbeeldproducten toevoegen
           </label>
-          <p>De aanvraag komt in de wachtrij. Installatie, domeinkoppeling en e-mail zijn nog niet actief.</p>
+          <p>
+            De aanvraag komt in de wachtrij. De installatietaak richt de winkel in. Klantdomein en e-mail
+            volgen later.
+          </p>
         </>
       )}
       {shop && (
@@ -152,6 +155,7 @@ export async function Detail({ id, tab = "overzicht" }: { id: string; tab?: stri
             <Table
               cols={["Eigenschap", "Waarde"]}
               rows={[
+                ["Tenant-ID", id],
                 ["Status", <Badge key="status" value={shop.status} />],
                 ["Eigenaar", shop.owner_name || "—"],
                 ["E-mail", shop.owner_email],
@@ -168,6 +172,7 @@ export async function Detail({ id, tab = "overzicht" }: { id: string; tab?: stri
               ]}
             />
           </Panel>
+          {job && <Resources page="taken" id={id} />}
           {["active", "suspended"].includes(shop.status) && (
             <form action="/manage" method="post" className="panel pad row">
               <input type="hidden" name="id" value={id} />
@@ -202,7 +207,15 @@ export async function Detail({ id, tab = "overzicht" }: { id: string; tab?: stri
           )}
         </>
       )}
-      {tab === "instellingen" && (archived ? <p>Gearchiveerde webshop</p> : <ShopForm shop={shop} />)}
+      {tab === "instellingen" &&
+        (archived ? (
+          <p>Gearchiveerde webshop</p>
+        ) : (
+          <>
+            <Link href={"/webshops/" + id + "/domeinen"}>Domeinen beheren →</Link>
+            <ShopForm shop={shop} />
+          </>
+        ))}
       {tab === "functies" && (
         <form className="panel pad stack" method="post" action="/manage">
           <input type="hidden" name="id" value={id} />

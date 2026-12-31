@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import assert from "node:assert/strict"
 import { randomBytes, randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
@@ -10,6 +12,7 @@ import bcrypt from "bcryptjs"
 import { enroll } from "../apps/platform/lib/otp.mjs"
 import { connect, localConfig } from "./platform-local.mjs"
 
+const mail = mkdtempSync(tmpdir() + "/admin-mail-")
 const { url } = localConfig()
 const name = "admin_test_" + randomBytes(8).toString("hex")
 const role = "platform_dev_app"
@@ -24,7 +27,7 @@ try {
     "REVOKE ALL ON DATABASE " + name + " FROM PUBLIC; GRANT CONNECT ON DATABASE " + name + " TO " + role,
   )
   db = await connect(url(name, "postgres"))
-  for (const migration of ["0001_platform", "0002_suspended_callbacks", "0003_superadmin"]) {
+  for (const migration of ["0001_platform", "0002_suspended_callbacks", "0003_superadmin", "0004_queue"]) {
     await db.query(readFileSync("database/platform/migrations/" + migration + "/migration.sql", "utf8"))
   }
   await db.query(
@@ -53,7 +56,11 @@ try {
       env: {
         PATH: process.env.PATH,
         HOME: process.env.HOME,
+        PLATFORM_DOMAIN: "",
+        DOMAIN_PROVIDER: "",
+        VERCEL: "",
         NEXT_TELEMETRY_DISABLED: "1",
+        LOCAL_MAIL_DIR: mail,
         PLATFORM_DATABASE_URL: url(name, role),
         PLATFORM_JWT_SECRET: master,
       },
@@ -164,6 +171,11 @@ try {
     (await db.query("SELECT * FROM provisioning_jobs WHERE sample_products AND send_invitation")).rowCount,
     1,
   )
+  await db.query(
+    "INSERT INTO provisioning_steps(job_id,step,status,started_at,attempts,safe_error) SELECT id,'Bereikbaarheid','failed',now(),3,'Controleer de storefront en het subdomein.' FROM provisioning_jobs",
+  )
+  await check("/taken", "Controleer de storefront en het subdomein.")
+  await check(path, "Bereikbaarheid")
   for (const page of [
     "webshops",
     "domeinen",
@@ -197,12 +209,70 @@ try {
   assert.match(await post({ id, action: "active" }), /error=invalid/)
   assert.equal(await post({ ...shop, id, action: "edit", name: "Aangepast" }), result)
   assert.equal(await post({ id, action: "features", reviews: "on" }), result)
-  for (const status of ["provisioning", "setup", "active"])
+  for (const status of ["provisioning", "setup"])
     await db.query("UPDATE tenants SET status=$1 WHERE id=$2", [status, id])
+  await db.query(
+    "UPDATE tenant_domains SET status='active',is_primary=true,verified_at=now() WHERE tenant_id=$1 AND type='subdomain'",
+    [id],
+  )
+  for (let n = 0; n < 2; n++) {
+    assert.equal(await post({ action: "invite", id }), path + "/uitnodigingen?saved=1")
+    await check(path + "/uitnodigingen", "Opnieuw versturen")
+  }
+  const invites = (await db.query("SELECT * FROM tenant_invitations ORDER BY created_at")).rows
+  assert.equal(invites.length, 2)
+  await check(path + "/uitnodigingen", "Testmail openen")
+  await check("/local-mail/" + invites[1].id, "Webshop activeren")
+  assert.ok(
+    invites[0].revoked_at && !invites[1].revoked_at && invites[0].token_hash !== invites[1].token_hash,
+  )
+  assert.ok(
+    readFileSync(mail + "/" + invites[1].id + ".eml", "utf8").includes(
+      "http://winkel.localhost:3000/activate#",
+    ),
+  )
+  await db.query("UPDATE tenants SET status='active' WHERE id=$1", [id])
+  await db.query(
+    "INSERT INTO tenant_databases(tenant_id,provider,project_id,branch_id,database_name,database_role,encrypted_connection_url,schema_version,status) VALUES($1,'docker','test','local','testshop','testrole','fixture','0010','active')",
+    [id],
+  )
+  assert.equal(await post({ action: "migrate", id }), "/migraties?saved=1")
+  assert.match(await post({ action: "migrate", id }), /error=invalid/)
+  const run = (
+    await db.query(
+      "UPDATE migration_runs SET status='failed',safe_error='Testfout' WHERE tenant_id=$1 RETURNING id",
+      [id],
+    )
+  ).rows[0].id
+  await check("/migraties", "Hervatten")
+  await check("/migraties", "Testfout")
+  assert.equal(await post({ action: "retryMigration", id, run }), "/migraties?saved=1")
+  assert.equal(
+    (await db.query("SELECT status FROM migration_runs WHERE id=$1", [run])).rows[0].status,
+    "pending",
+  )
   for (const action of ["suspended", "active"]) {
     assert.equal(await post({ id, action }), result)
     assert.equal((await db.query("SELECT status FROM tenants WHERE id=$1", [id])).rows[0].status, action)
   }
+  const domainPost = async (operation, fields = {}) =>
+    assert.equal(await post({ action: "domain", id, operation, ...fields }), path + "/domeinen?saved=1")
+  await db.query(
+    "UPDATE tenant_domains SET status='active',is_primary=true,verified_at=now() WHERE tenant_id=$1 AND type='subdomain'",
+    [id],
+  )
+  await domainPost("add", { hostname: "super.demo.localhost" })
+  const [{ id: domainId, verification_data }] = (
+    await db.query("SELECT id,verification_data FROM tenant_domains WHERE hostname='super.demo.localhost'")
+  ).rows
+  await check(path + "/domeinen", "TXT simuleren")
+  for (const operation of ["txt", "dns", "ssl", "primary", "remove"])
+    await domainPost(operation, { domainId, value: verification_data.token })
+  assert.equal(
+    (await db.query("SELECT hostname FROM tenant_domains WHERE tenant_id=$1 AND is_primary", [id])).rows[0]
+      .hostname,
+    "winkel.localhost",
+  )
   const archive = { id, action: "archived", confirm: "winkel" }
   assert.match(await post(archive), /error=invalid/)
   assert.equal(await post({ ...archive, archive: "on" }), result)
@@ -210,7 +280,16 @@ try {
   assert.equal((await db.query("SELECT * FROM provisioning_jobs WHERE status='cancelled'")).rowCount, 1)
   assert.equal(
     (await db.query("SELECT * FROM audit_logs WHERE tenant_id=$1 AND actor_id IS NOT NULL", [id])).rowCount,
-    6,
+    19,
+  )
+  assert.deepEqual(
+    (
+      await db.query(
+        "SELECT action FROM audit_logs WHERE tenant_id=$1 AND action LIKE 'Migratie %' ORDER BY created_at",
+        [id],
+      )
+    ).rows.map((r) => r.action),
+    ["Migratie gepland", "Migratie hervat"],
   )
   await db.query("UPDATE platform_users SET role='support'")
   assert.equal((await call("/")).location, "/login")
@@ -225,5 +304,6 @@ try {
   }
   await db?.end()
   if (created) await admin.query("DROP DATABASE " + name + " WITH (FORCE)")
+  rmSync(mail, { recursive: true, force: true })
   await admin.end()
 }

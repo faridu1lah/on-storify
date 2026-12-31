@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { createMollieHostedPayment, getMolliePayment, mapMollieStatus } from "@/lib/services/payments/mollie.service"
 
 vi.mock("@/lib/services/company.service", () => ({ getCompanySettings: async () => ({ publicUrl: "https://shop.example" }) }))
+vi.mock("@/lib/db",()=>({tenantId:async()=>"12345678-0000-4000-8000-0123456789ab"}))
 vi.mock("server-only", () => ({}))
 vi.mock("@/lib/services/connections.service", () => ({
   readConnection: async () => ({ enabled: true, mode: "test", testKey: "test_example" }),
@@ -12,6 +13,7 @@ afterEach(() => {
 })
 
 it("uses the SDK to create and retrieve hosted payments", async () => {
+  vi.stubEnv("PLATFORM_DATABASE_READ_URL","")
   const requests: Request[] = []
   const link = { href: "https://example.org/pay", type: "text/html" }
   vi.stubGlobal("fetch", async (request: Request) => {
@@ -37,6 +39,16 @@ it("uses the SDK to create and retrieve hosted payments", async () => {
   })
   expect(await getMolliePayment(payment.paymentId)).toMatchObject({ status: "paid", checkoutUrl: undefined })
   expect(requests[1].url).toContain("/payments/tr_example")
+  vi.stubEnv("PLATFORM_DATABASE_READ_URL","test")
+  vi.stubEnv("PLATFORM_DOMAIN","platform.example")
+  await createMollieHostedPayment({
+    orderId:"2",orderNumber:"B",total:12.5,currency:"EUR",
+    customerName:"Test",customerEmail:"test@example.org",shippingAddress:"Test",
+  })
+  expect(await requests[2].json()).toMatchObject({
+    redirectUrl:"https://shop.example/checkout/confirmation?order=B&provider=mollie",
+    webhookUrl:"https://hooks.platform.example/api/mollie/webhook?tenant=12345678-0000-4000-8000-0123456789ab"
+  })
 })
 
 it("keeps open, authorized and unknown statuses pending", () => {

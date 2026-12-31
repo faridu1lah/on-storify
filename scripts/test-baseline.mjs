@@ -31,6 +31,8 @@ try {
   assert.deepEqual(schema(empty),schema(restored))
   prisma(["migrate","resolve","--applied","0000_baseline"],"tenant",url(restored,"postgres"))
   prisma(["migrate","resolve","--applied","0009_shop_sessions"],"tenant",url(restored,"postgres"))
+  prisma(["migrate","resolve","--applied","0010_shop_delivery"],"tenant",url(restored,"postgres"))
+  prisma(["migrate","resolve","--applied","0011_order_payment_lookup"],"tenant",url(restored,"postgres"))
   prisma(["migrate","deploy"],"tenant",url(restored,"postgres"))
   assert.deepEqual(schema(empty),schema(restored))
   console.log("Baseline verified against local SQL history")

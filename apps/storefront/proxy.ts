@@ -1,5 +1,6 @@
+import {trustedOrigin} from "./lib/shop-origin"
 import { NextResponse, type NextRequest } from "next/server"
-import { lookupShop, runtime, type Route } from "@/lib/db/runtime"
+import { callbackShop, lookupShop, runtime, type Route } from "@/lib/db/runtime"
 import { sessionClaims, sessionSql, type SessionUser } from "@/lib/auth"
 import { shopHost, UnknownShop } from "@/lib/shop-host"
 
@@ -33,15 +34,29 @@ export async function proxy(request: NextRequest) {
 async function guard(request: NextRequest) {
   const { pathname, search } = request.nextUrl
   const {hostname,origin} = shopHost(request.headers.get("host"))
-  const route = await lookupShop(hostname)
   const callback = pathname === "/api/mollie/webhook" && request.method === "POST"
+  const root=process.env.PLATFORM_DOMAIN||"localhost"
+  const hooks=hostname==="hooks."+root
+  const reserved=["admin","api","www","mail","support","platform"].some(label=>hostname===label+"."+root)
+  if(hostname===root||reserved||(hooks&&!callback))throw new UnknownShop()
+  const route=hooks?await callbackShop(request.nextUrl.searchParams.get("tenant")||""):await lookupShop(hostname)
+  if(route.status==="active"&&hostname!==route.primary_hostname&&["GET","HEAD"].includes(request.method)&&
+    !/^\/(api|admin|_next|\.well-known|verify-email)(\/|$)/.test(pathname)){
+    const target=new URL(trustedOrigin(route.primary_hostname))
+    target.pathname=pathname
+    target.search=search
+    const response=NextResponse.redirect(target,307)
+    response.headers.set("Cache-Control","private, no-store")
+    return response
+  }
   const isAccountPath = /^\/(api\/)?account(\/|$)/.test(pathname)
   const isAdminPath = /^\/(api\/)?admin(\/|$)/.test(pathname)
   const guest = ["/api/account/checkout","/api/account/shipping-quote"].includes(pathname)
   if (route.status === "suspended" && !callback)
     return unavailable(pathname,503,"Deze winkel is tijdelijk in onderhoud")
-  if (route.status === "setup" && !isAdminPath &&
-      !["/login","/api/auth/login","/api/auth/logout","/api/auth/me","/api/favicon"].includes(pathname))
+  const preview=route.status==="setup" && request.method==="GET" && ((pathname==="/" && request.nextUrl.searchParams.get("preview")==="1")||pathname.startsWith("/api/uploads/")) && (await getSession(request,route))?.role==="admin"
+  if (route.status === "setup" && !preview && !isAdminPath &&
+      !["/activate","/api/auth/activate","/login","/api/auth/login","/api/auth/logout","/api/auth/me","/api/favicon"].includes(pathname))
     return unavailable(pathname,503,"Deze winkel wordt ingericht")
   if (!["GET","HEAD","OPTIONS"].includes(request.method) && !callback && request.headers.get("origin") !== origin)
     return NextResponse.json({error:"Invalid request origin"},{status:403})
@@ -50,11 +65,13 @@ async function guard(request: NextRequest) {
   for (const key of [...headers.keys()]) {
     if (/^(x-tenant|x-shop-|x-internal-|x-forwarded-|forwarded$)/i.test(key)) headers.delete(key)
   }
+  if(hooks)headers.set("x-shop-callback",route.tenant_id)
   if (callback) headers.set("x-shop-access","callback")
   else if (route.status === "setup") headers.set("x-shop-access","setup")
   const next = () => {
     const response = NextResponse.next({request:{headers}})
     response.headers.set("Cache-Control","private, no-store")
+    if(route.status==="setup")response.headers.set("X-Robots-Tag","noindex, nofollow")
     return response
   }
   if (guest || (!isAccountPath && !isAdminPath)) return next()

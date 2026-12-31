@@ -1,3 +1,5 @@
+import Link from "next/link"
+import {inSetup} from "@/lib/onboarding"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { getSessionUser } from "@/lib/auth"
@@ -26,5 +28,5 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect("/account")
   }
 
-  return <AdminShell shopName={settings.name} logoUrl={settings.logoUrl}>{children}</AdminShell>
+  return <AdminShell shopName={settings.name} logoUrl={settings.logoUrl}>{await inSetup()&&user.role==="admin"&&<nav className="flex gap-5 p-4 bg-amber-50 text-stone-900"><strong>Winkel nog niet gepubliceerd</strong><Link href="/admin/setup">Inrichting</Link><Link href="/admin/publish">Publicatiecontrole</Link></nav>}{children}</AdminShell>
 }

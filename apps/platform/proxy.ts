@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server"
 export function proxy(request: NextRequest) {
   const host = request.headers.get("host")?.toLowerCase()
   const local =
-    process.env.PLATFORM_DOMAIN === undefined &&
+    !process.env.PLATFORM_DOMAIN && !process.env.VERCEL &&
     /^(admin\.localhost|localhost|127\.0\.0\.1)(:\d+)?$/.test(host ?? "")
   if (!local && (!process.env.PLATFORM_DOMAIN || host !== "admin." + process.env.PLATFORM_DOMAIN)) {
     return new NextResponse("Onbekend domein", { status: 404 })

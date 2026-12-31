@@ -154,7 +154,7 @@ async function getCompanySettingsUncached(): Promise<CompanySettings> {
   const versions = await getUploadedImageVersions([row.logo_image_id ?? "", row.favicon_image_id ?? ""])
   const settings: CompanySettings = {
     publicUrl: process.env.PLATFORM_DATABASE_READ_URL
-      ? await primaryShopOrigin(normalizeShopOrigin(row.public_url))
+      ? await primaryShopOrigin()
       : normalizeShopOrigin(row.public_url) || legacyShopOrigin(process.env),
     name: row.name,
     description: row.description,
@@ -259,7 +259,7 @@ export async function saveCompanySettings(input: CompanySettingsInput): Promise<
         input.primaryColor,
         input.accentColor,
         input.backgroundColor,
-        input.publicUrl ?? null,
+        process.env.PLATFORM_DATABASE_READ_URL ? null : input.publicUrl ?? null,
       ]
     )
     return
@@ -288,7 +288,7 @@ export async function saveCompanySettings(input: CompanySettingsInput): Promise<
       input.primaryColor,
       input.accentColor,
       input.backgroundColor,
-      input.publicUrl ?? null,
+      process.env.PLATFORM_DATABASE_READ_URL ? null : input.publicUrl ?? null,
     ]
   )
 }

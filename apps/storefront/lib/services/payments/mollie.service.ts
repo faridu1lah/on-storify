@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 import { Client } from "mollie-api-typescript"
 import type { PaymentStatus } from "@/lib/types"
 import { readConnection } from "@/lib/services/connections.service"
-import { getPublicAppUrl } from "@/lib/public-url"
+import { getPublicAppUrl,paymentCallback } from "@/lib/public-url"
 import { getCompanySettings } from "@/lib/services/company.service"
 
 export async function isMollieConfigured() {
@@ -12,15 +12,17 @@ export async function isMollieConfigured() {
   return Boolean(config?.enabled && (await getCompanySettings()).publicUrl)
 }
 
-async function getMollieClient(allowDisabled = false) {
+async function getMollieClient(allowDisabled = false, originalMode?: string | null) {
   const config = await readConnection("mollie")
   if (!config || (!allowDisabled && !config.enabled)) throw new Error("Mollie unavailable")
-  const apiKey = config.mode === "test" ? config.testKey : config.liveKey
-  return new Client({ security: { apiKey }, timeoutMs: 15_000 })
+  const mode = originalMode ?? config.mode
+  const apiKey = mode === "test" ? config.testKey : config.liveKey
+  if (!apiKey || !["test", "live"].includes(mode)) throw new Error("Missing Mollie credentials")
+  return { client: new Client({ security: { apiKey }, timeoutMs: 15_000 }), mode }
 }
 
 export async function testMollieConnection() {
-  const client = await getMollieClient(true)
+  const { client } = await getMollieClient(true)
   await client.methods.list()
 }
 
@@ -37,7 +39,7 @@ export async function createMollieHostedPayment(params: {
   customerEmail: string
   shippingAddress: string
 }) {
-  const client = await getMollieClient()
+  const { client, mode } = await getMollieClient()
   const baseUrl = await getPublicAppUrl()
   const payment = await client.payments.create({
     idempotencyKey: randomUUID(),
@@ -46,8 +48,9 @@ export async function createMollieHostedPayment(params: {
       description: `Order ${params.orderNumber}`,
       redirectUrl: `${baseUrl}/checkout/confirmation?order=${encodeURIComponent(params.orderNumber)}&provider=mollie`,
       cancelUrl: `${baseUrl}/checkout/cancelled?order=${encodeURIComponent(params.orderNumber)}&provider=mollie`,
-      webhookUrl: `${baseUrl}/api/mollie/webhook`,
+      webhookUrl: await paymentCallback(baseUrl),
       metadata: {
+        ...(process.env.PLATFORM_DATABASE_READ_URL ? { tenantId: await (await import("@/lib/db")).tenantId() } : {}),
         orderId: params.orderId,
         orderNumber: params.orderNumber,
         paymentMethod: "mollie",
@@ -63,17 +66,18 @@ export async function createMollieHostedPayment(params: {
   }
 
   return {
-    paymentId: payment.id,
+    paymentId: payment.id, currency: params.currency, mode,
     checkoutUrl,
     status: payment.status,
   }
 }
 
-export async function getMolliePayment(paymentId: string) {
+export async function getMolliePayment(paymentId: string, originalMode?: string | null) {
   // Keep processing callbacks for existing payments after checkout is disabled.
-  const client = await getMollieClient(true)
+  const { client, mode } = await getMollieClient(true, originalMode)
   const payment = await client.payments.get({ paymentId })
-  return { status: payment.status, checkoutUrl: payment.links.checkout?.href }
+  if (payment.mode !== mode) throw new Error("Unexpected payment mode")
+  return { id: payment.id, amount: payment.amount, metadata: payment.metadata, mode, status: payment.status, checkoutUrl: payment.links.checkout?.href }
 }
 
 export function mapMollieStatus(status: string): PaymentStatus {

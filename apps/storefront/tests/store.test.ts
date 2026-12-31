@@ -31,7 +31,12 @@ vi.mock("next/server", async importOriginal => ({ ...await importOriginal<typeof
 vi.mock("@/lib/services/payments/mollie.service", () => ({
   isMollieConfigured: async () => true,
   createMollieHostedPayment: () => create(),
-  getMolliePayment: () => lookup(),
+  getMolliePayment: async () => ({
+    id: "old", mode: "test", amount: { currency: "EUR", value: "20.00" },
+    metadata: { orderId: (await db.query<{id:string}>("SELECT id FROM orders WHERE order_number='A'")).rows[0].id,
+      orderNumber: "A", paymentMethod: "mollie", tenantId: "unit-shop" },
+    ...await lookup(),
+  }),
   mapMollieStatus: (status: string) => status,
 }))
 
@@ -58,7 +63,7 @@ beforeEach(async () => {
     UPDATE products SET stock=3;
     UPDATE product_variants SET stock=3;
     UPDATE orders SET status='processing',payment_status='pending',payment_provider='mollie',
-      payment_provider_id='old',payment_retry_sent_at=now(),order_confirmation_sent_at=now();
+      payment_provider_id='old',payment_mode='test',payment_currency='EUR',payment_retry_sent_at=now(),order_confirmation_sent_at=now();
   `)
 })
 async function stock() {
@@ -315,4 +320,20 @@ it("reuses the existing hosted checkout link for a pending Mollie payment", asyn
   lookup.mockResolvedValue({ status: "pending", checkoutUrl: "https://example.org/checkout" })
   expect(await retry()).toEqual({ kind: "redirect", checkoutUrl: "https://example.org/checkout" })
   expect(create).not.toHaveBeenCalled()
+})
+
+it.each([
+  { id: "wrong" }, { mode: "live" }, { amount: { currency: "EUR", value: "19.99" } },
+  { amount: { currency: "USD", value: "20.00" } }, { metadata: {} }, { status: "unknown" },
+])("rejects mismatched payments %j", async mismatch => {
+  lookup.mockResolvedValue({status:"paid", ...mismatch})
+  await expect(syncMolliePaymentForOrder("A")).rejects.toThrow("mismatch")
+  expect((await db.query<{payment_status:string}>("SELECT payment_status FROM orders WHERE order_number='A'")).rows[0].payment_status).toBe("pending")
+})
+
+it("ignores delayed success after stock release", async () => {
+  await syncMolliePaymentForOrder("A")
+  lookup.mockResolvedValue({status:"paid"})
+  expect(await syncMolliePaymentForOrder("A")).toMatchObject({paymentStatus:"failed"})
+  expect(await stock()).toEqual({stock:5,variant:5})
 })

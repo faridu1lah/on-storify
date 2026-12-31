@@ -151,3 +151,12 @@ export async function resolveHost(host: string, access?: string | null) {
       || (route.status === "suspended" && access === "callback")) return route
   throw new UnknownShop("Unknown or inactive shop")
 }
+
+export async function callbackShop(id:string){
+  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))throw new UnknownShop()
+  const rows=await runtime().platform.$queryRaw<(Route & {status:string})[]>`
+    SELECT tenant_id,database_id,primary_hostname,encrypted_connection_url,status::text AS status FROM storefront_routes
+    WHERE tenant_id=${id}::uuid AND hostname=primary_hostname AND status IN ('active','suspended')`
+  if(rows.length!==1)throw new UnknownShop()
+  return rows[0]
+}

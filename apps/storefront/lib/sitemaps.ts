@@ -1,3 +1,4 @@
+import {shopUrl} from "./shop-origin"
 import type { MetadataRoute } from "next"
 import { getSiteUrl } from "@/lib/public-url"
 import { getCollectionSeoEntries } from "@/lib/services/collections.service"
@@ -28,7 +29,7 @@ export async function getSitemapEntries(id: string): Promise<MetadataRoute.Sitem
 
         return [
             {
-                url: `${baseUrl}/`,
+                url: shopUrl(baseUrl,`/`),
                 lastModified: activeHomePage?.updatedAt ? new Date(activeHomePage.updatedAt) : undefined,
                 changeFrequency: "weekly",
                 priority: 1,
@@ -36,13 +37,13 @@ export async function getSitemapEntries(id: string): Promise<MetadataRoute.Sitem
             ...pages
                 .filter((page) => !page.isHomePage)
                 .map((page) => ({
-                    url: `${baseUrl}/${page.slug}`,
+                    url: shopUrl(baseUrl,`/${page.slug}`),
                     lastModified: new Date(page.updatedAt),
                     changeFrequency: (page.slug === "shop" ? "daily" : "monthly") as "daily" | "monthly",
                     priority: 0.9,
                 })),
             ...collections.map((collection) => ({
-                url: `${baseUrl}/collections/${collection.slug}`,
+                url: shopUrl(baseUrl,`/collections/${collection.slug}`),
                 lastModified: new Date(collection.updatedAt),
                 changeFrequency: "weekly" as const,
                 priority: 0.7,
@@ -61,7 +62,7 @@ export async function getSitemapEntries(id: string): Promise<MetadataRoute.Sitem
     if (start >= products.length) return null
 
     return products.slice(start, start + PRODUCTS_PER_SITEMAP).map((product) => ({
-        url: `${baseUrl}/shop/${product.slug}`,
+        url: shopUrl(baseUrl,`/shop/${product.slug}`),
         lastModified: new Date(product.updatedAt),
         changeFrequency: "weekly",
         priority: 0.8,

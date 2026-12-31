@@ -26,11 +26,13 @@ export default async function Page({
       <main className="workspace">
         {filters.error && (
           <p role="alert">
-            {filters.error === "duplicate"
-              ? "Dit subdomein, klantdomein of deze aanvraag bestaat al."
-              : filters.error === "invalid"
-                ? "Controleer je invoer en de huidige webshopstatus."
-                : "Opslaan mislukt. Probeer het opnieuw."}
+            {filters.error === "invite"
+              ? "Uitnodiging mislukt. Controleer het adres en de platformmail."
+              : filters.error === "duplicate"
+                ? "Dit subdomein, klantdomein of deze aanvraag bestaat al."
+                : filters.error === "invalid"
+                  ? "Controleer je invoer en de huidige webshopstatus."
+                  : "Opslaan mislukt. Probeer het opnieuw."}
           </p>
         )}
         {filters.saved === "1" && <p role="status">Wijzigingen opgeslagen.</p>}

@@ -2,7 +2,7 @@ import "server-only"
 
 import type { PoolClient } from "pg"
 import { query } from "@/lib/db"
-import { getPool } from "@/lib/db"
+import { getPool, tenantId } from "@/lib/db"
 import type { Order, Product } from "@/lib/types"
 import { randomUUID } from "node:crypto"
 import { getUserCart } from "@/lib/services/carts.service"
@@ -34,6 +34,8 @@ interface OrderRow {
   payment_status: Order["paymentStatus"]
   payment_provider: string | null
   payment_provider_id: string | null
+  payment_currency: "EUR" | "USD" | null
+  payment_mode: string | null
   paid_at: string | null
   order_confirmation_sent_at: string | null
   payment_retry_token: string | null
@@ -190,7 +192,7 @@ export async function recordReturn(input: {
 
 export async function getUserOrders(userId: string): Promise<Order[]> {
   const ordersResult = await query<OrderRow>(
-    `SELECT id, user_id, order_number, created_at, status, shipping_cost, discount_code, discount_amount, total, payment_method, payment_status, payment_provider, payment_provider_id, paid_at, order_confirmation_sent_at, payment_retry_token, payment_retry_expires, payment_retry_sent_at, shipping_address, tracking_number
+    `SELECT id, user_id, order_number, created_at, status, shipping_cost, discount_code, discount_amount, total, payment_method, payment_status, payment_provider, payment_provider_id, payment_currency, payment_mode, paid_at, order_confirmation_sent_at, payment_retry_token, payment_retry_expires, payment_retry_sent_at, shipping_address, tracking_number
      FROM orders
      WHERE user_id = $1
      ORDER BY created_at DESC`,
@@ -408,7 +410,7 @@ export async function createOrderFromLineItems(
       await client.query(
         `INSERT INTO order_items (order_id, product_id, name, image, variant_id, variant_label, quantity, price)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [orderId, item.product.id, item.product.name, item.product.images[0], item.variantId ?? null, item.variantLabel, item.quantity, getProductPrice(item.product, item.variantId)]
+        [orderId, item.product.id, item.product.name, item.product.images[0] ?? "", item.variantId ?? null, item.variantLabel, item.quantity, getProductPrice(item.product, item.variantId)]
       )
     }
 
@@ -443,7 +445,7 @@ export async function createOrderFromLineItems(
 
 export async function getAdminOrders(options: { id?: string; limit?: number } = {}) {
   const result = await query<OrderWithCustomerRow>(
-    `SELECT o.id, o.user_id, o.order_number, o.created_at, o.status, o.shipping_cost, o.discount_code, o.discount_amount, o.total, o.payment_method, o.payment_status, o.payment_provider, o.payment_provider_id, o.paid_at, o.order_confirmation_sent_at, o.payment_retry_token, o.payment_retry_expires, o.payment_retry_sent_at, o.shipping_address, o.tracking_number,
+    `SELECT o.id, o.user_id, o.order_number, o.created_at, o.status, o.shipping_cost, o.discount_code, o.discount_amount, o.total, o.payment_method, o.payment_status, o.payment_provider, o.payment_provider_id, o.payment_currency, o.payment_mode, o.paid_at, o.order_confirmation_sent_at, o.payment_retry_token, o.payment_retry_expires, o.payment_retry_sent_at, o.shipping_address, o.tracking_number,
             u.email AS user_email, u.name AS user_name
      FROM orders o
      JOIN users u ON u.id = o.user_id
@@ -582,7 +584,7 @@ export async function updateCodPaymentStatus(orderId: string, paymentStatus: "pe
 
 async function getOrderWithCustomerByNumber(orderNumber: string) {
   const result = await query<OrderWithCustomerRow>(
-    `SELECT o.id, o.user_id, o.order_number, o.created_at, o.status, o.shipping_cost, o.discount_code, o.discount_amount, o.total, o.payment_method, o.payment_status, o.payment_provider, o.payment_provider_id, o.paid_at, o.order_confirmation_sent_at, o.payment_retry_token, o.payment_retry_expires, o.payment_retry_sent_at, o.shipping_address, o.tracking_number,
+    `SELECT o.id, o.user_id, o.order_number, o.created_at, o.status, o.shipping_cost, o.discount_code, o.discount_amount, o.total, o.payment_method, o.payment_status, o.payment_provider, o.payment_provider_id, o.payment_currency, o.payment_mode, o.paid_at, o.order_confirmation_sent_at, o.payment_retry_token, o.payment_retry_expires, o.payment_retry_sent_at, o.shipping_address, o.tracking_number,
             u.email AS user_email, u.name AS user_name
      FROM orders o
      JOIN users u ON u.id = o.user_id
@@ -596,7 +598,7 @@ async function getOrderWithCustomerByNumber(orderNumber: string) {
 
 async function getOrderWithCustomerForUser(orderNumber: string, userId: string) {
   const result = await query<OrderWithCustomerRow>(
-    `SELECT o.id, o.user_id, o.order_number, o.created_at, o.status, o.shipping_cost, o.discount_code, o.discount_amount, o.total, o.payment_method, o.payment_status, o.payment_provider, o.payment_provider_id, o.paid_at, o.order_confirmation_sent_at, o.payment_retry_token, o.payment_retry_expires, o.payment_retry_sent_at, o.shipping_address, o.tracking_number,
+    `SELECT o.id, o.user_id, o.order_number, o.created_at, o.status, o.shipping_cost, o.discount_code, o.discount_amount, o.total, o.payment_method, o.payment_status, o.payment_provider, o.payment_provider_id, o.payment_currency, o.payment_mode, o.paid_at, o.order_confirmation_sent_at, o.payment_retry_token, o.payment_retry_expires, o.payment_retry_sent_at, o.shipping_address, o.tracking_number,
             u.email AS user_email, u.name AS user_name
      FROM orders o
      JOIN users u ON u.id = o.user_id
@@ -637,24 +639,24 @@ export async function deliverOrderConfirmation(orderId: string) {
     if (!order) throw new Error("Order unavailable")
     const email = await buildOrderConfirmationEmail({
       name: order.user_name, orderNumber: order.order_number, total: Number(order.total),
-      currency: (await getCompanySettings()).currency, shippingAddress: order.shipping_address,
+      currency: order.payment_currency ?? (await getCompanySettings()).currency, shippingAddress: order.shipping_address,
       items: await getOrderItems(order.id), discountCode: order.discount_code ?? undefined,
       discountAmount: Number(order.discount_amount),
     })
     const sent = await addOutboxEmail({
       toEmail: order.user_email, subject: email.subject, body: email.text,
       html: email.html, attachments: email.attachments,
-    })
+    }, false)
     if (!sent) throw new Error("Email delivery failed")
     await query("UPDATE orders SET order_confirmation_sent_at=NOW(), confirmation_due_at=NULL WHERE id=$1", [orderId])
-  } catch (error) {
+  } catch {
     const delay = Math.min(360, 2 ** (job.confirmation_attempts - 1))
     await query(
       `UPDATE orders SET confirmation_due_at=CASE WHEN confirmation_attempts < 10
         THEN NOW()+$2::int * INTERVAL '1 minute' END
        WHERE id=$1 AND order_confirmation_sent_at IS NULL AND confirmation_attempts=$3`,
       [orderId, delay, job.confirmation_attempts])
-    console.error("Order confirmation failed", orderId, error)
+    console.error("Order confirmation deferred")
   }
 }
 
@@ -782,23 +784,37 @@ export async function markOrderPaymentRetryRequired(orderId: string, reason: "fa
   }
 }
 
-export async function attachMolliePaymentToOrder(orderId: string, molliePaymentId: string, client?: PoolClient) {
+export async function attachMolliePaymentToOrder(orderId: string, payment: Awaited<ReturnType<typeof createMollieHostedPayment>>, client?: PoolClient) {
   const sql = `UPDATE orders
      SET payment_provider = 'mollie',
-         payment_provider_id = $2,
+         payment_provider_id = $2, payment_currency = $3, payment_mode = $4,
          status = 'processing',
          payment_status = 'pending',
          payment_retry_sent_at = NULL,
          updated_at = NOW()
      WHERE id = $1`
-  const params = [orderId, molliePaymentId]
+  const params = [orderId, payment.paymentId, payment.currency, payment.mode]
   if (client) await client.query(sql, params)
   else await query(sql, params)
 }
 
-export async function syncMolliePaymentForOrder(orderNumber: string) {
+async function verifyPayment(order: OrderRow, payment: Awaited<ReturnType<typeof getMolliePayment>>) {
+  const meta = payment.metadata as Record<string, unknown> | null
+  const currency = order.payment_currency ?? (await getCompanySettings()).currency
+  const scoped = Boolean(process.env.PLATFORM_DATABASE_READ_URL && order.payment_mode)
+  if (order.payment_method !== "mollie" || order.payment_provider !== "mollie" ||
+      payment.id !== order.payment_provider_id || (order.payment_mode && payment.mode !== order.payment_mode) ||
+      payment.amount?.currency !== currency || payment.amount.value !== Number(order.total).toFixed(2) ||
+      meta?.orderId !== order.id || meta.orderNumber !== order.order_number || meta.paymentMethod !== "mollie" ||
+      ((scoped || meta.tenantId !== undefined) && meta.tenantId !== await tenantId()) ||
+      !["open", "pending", "authorized", "paid", "failed", "expired", "canceled"].includes(payment.status)) {
+    throw new Error("Mollie payment mismatch")
+  }
+}
+
+export async function syncMolliePaymentForOrder(orderNumber: string, expectedId?: string) {
   const order = await getOrderWithCustomerByNumber(orderNumber)
-  if (!order) return null
+  if (!order || (expectedId && expectedId !== order.payment_provider_id)) return null
 
   const items = await getOrderItems(order.id)
 
@@ -816,13 +832,13 @@ export async function syncMolliePaymentForOrder(orderNumber: string) {
     }
   }
 
-  const payment = await getMolliePayment(order.payment_provider_id)
+  const payment = await getMolliePayment(order.payment_provider_id, order.payment_mode)
   const providerStatus = mapMollieStatus(payment.status)
   const { mappedStatus, nextOrderStatus, previous, shouldMarkCancelled } = await withLockedOrder(order.id, async (client, current) => {
     // A retry may have replaced this payment while Mollie was responding.
     const previous = current.payment_status
-    const stale = current.payment_provider_id !== order.payment_provider_id || previous === "paid" ||
-      (previous !== "pending" && providerStatus === "pending")
+    const stale = current.payment_provider_id !== order.payment_provider_id || previous !== "pending" || current.status === "cancelled"
+    if (!stale) await verifyPayment(current, payment)
     const mappedStatus = stale ? previous : providerStatus
     const shouldMarkCancelled = mappedStatus === "failed" || mappedStatus === "canceled" || mappedStatus === "expired"
     const nextOrderStatus = shouldMarkCancelled && current.status === "processing" ? "cancelled" : current.status
@@ -863,7 +879,7 @@ export async function syncMolliePaymentForOrder(orderNumber: string) {
 
 export async function restartMolliePaymentByToken(token: string) {
   const result = await query<OrderWithCustomerRow>(
-    `SELECT o.id, o.user_id, o.order_number, o.created_at, o.status, o.shipping_cost, o.discount_code, o.discount_amount, o.total, o.payment_method, o.payment_status, o.payment_provider, o.payment_provider_id, o.paid_at, o.order_confirmation_sent_at, o.payment_retry_token, o.payment_retry_expires, o.payment_retry_sent_at, o.shipping_address, o.tracking_number,
+    `SELECT o.id, o.user_id, o.order_number, o.created_at, o.status, o.shipping_cost, o.discount_code, o.discount_amount, o.total, o.payment_method, o.payment_status, o.payment_provider, o.payment_provider_id, o.payment_currency, o.payment_mode, o.paid_at, o.order_confirmation_sent_at, o.payment_retry_token, o.payment_retry_expires, o.payment_retry_sent_at, o.shipping_address, o.tracking_number,
             u.email AS user_email, u.name AS user_name
      FROM orders o
      JOIN users u ON u.id = o.user_id
@@ -900,7 +916,8 @@ async function restartMolliePaymentForExistingOrder(order: OrderWithCustomerRow)
       throw new Error("Payment setup is still in progress.")
     }
     if (current.payment_provider_id) {
-      const existing = await getMolliePayment(current.payment_provider_id)
+      const existing = await getMolliePayment(current.payment_provider_id, current.payment_mode)
+      await verifyPayment(current, existing)
       const status = mapMollieStatus(existing.status)
       if (status === "paid") return { kind: "paid" as const, orderNumber: current.order_number }
       if (status === "pending") {
@@ -944,7 +961,7 @@ async function restartMolliePaymentForExistingOrder(order: OrderWithCustomerRow)
       customerEmail: order.user_email,
       shippingAddress: current.shipping_address,
     })
-    await attachMolliePaymentToOrder(order.id, payment.paymentId, client)
+    await attachMolliePaymentToOrder(order.id, payment, client)
     return { kind: "redirect" as const, checkoutUrl: payment.checkoutUrl }
   })
   if (result.kind === "paid") await syncMolliePaymentForOrder(order.order_number)

@@ -1,4 +1,4 @@
-import { setupPlatform } from "./platform-local.mjs"
+import { setupPlatform, localConfig, prisma } from "./platform-local.mjs"
 import { execFileSync } from "node:child_process"
 import { randomBytes, createHash } from "node:crypto"
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
@@ -61,14 +61,24 @@ for (const db of databases) {
   if (!sql("postgres", "SELECT 1 FROM pg_database WHERE datname='"+db+"';")) sql("postgres", "CREATE DATABASE "+db+";")
   if (!sql("postgres", "SELECT 1 FROM pg_roles WHERE rolname='"+role+"';")) sql("postgres", "CREATE ROLE "+role+" LOGIN PASSWORD '"+key+"';")
   sql("postgres", "REVOKE ALL ON DATABASE "+db+" FROM PUBLIC; GRANT CONNECT ON DATABASE "+db+" TO "+role+";")
-  if (db !== "platform_dev") installShop(db)
+  if (db !== "platform_dev") {
+    installShop(db)
+    const direct = localConfig().url(db,"postgres")
+    // Only the two Docker fixtures are initialized from the historical SQL snapshot.
+    for (const migration of ["0000_baseline","0009_shop_sessions","0010_shop_delivery"]) {
+      if (!sql(db,"SELECT to_regclass('public._prisma_migrations')") ||
+          !sql(db,"SELECT 1 FROM _prisma_migrations WHERE migration_name='"+migration+"' AND finished_at IS NOT NULL"))
+        prisma(["migrate","resolve","--applied",migration],"tenant",direct)
+    }
+    prisma(["migrate","deploy"],"tenant",direct)
+  }
   if (db !== "platform_dev") sql(db, "GRANT USAGE ON SCHEMA public TO "+role+"; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "+role+"; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO "+role+";")
   if (db !== "platform_dev") sql(db, `
     REVOKE ALL ON SCHEMA public FROM PUBLIC;
     GRANT USAGE ON SCHEMA public TO ${role};
     REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
     REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC;
-    REVOKE ALL ON schema_migrations FROM ${role};
+    REVOKE ALL ON _prisma_migrations,schema_migrations FROM ${role};
     REVOKE ALL ON SEQUENCE schema_migrations_id_seq FROM ${role};
     ALTER DEFAULT PRIVILEGES REVOKE ALL ON TABLES FROM PUBLIC;
     ALTER DEFAULT PRIVILEGES REVOKE ALL ON SEQUENCES FROM PUBLIC;

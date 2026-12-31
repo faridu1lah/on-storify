@@ -1,0 +1,67 @@
+.domain-panel {
+  display: grid;
+  gap: 16px;
+  max-width: 900px;
+  color: #19352e;
+  font-size: 14px;
+}
+.domain-panel article {
+  border: 1px solid #dce5df;
+  border-radius: 14px;
+  background: white;
+  padding: 22px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.domain-panel h2,
+.domain-panel h3 {
+  font-size: 18px;
+  font-weight: 650;
+}
+.domain-panel span {
+  background: #d7f6e8;
+  border-radius: 18px;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+.domain-panel p {
+  margin: 8px 0;
+  color: #526960;
+}
+.domain-panel form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.domain-panel button,
+.domain-panel input {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font: inherit;
+}
+.domain-panel input {
+  flex: 1;
+  min-width: 150px;
+  border: 1px solid #ccd9d2;
+}
+.domain-panel button {
+  cursor: pointer;
+  background: #106954;
+  color: white;
+}
+.domain-panel code {
+  display: block;
+  background: #f0f5f3;
+  padding: 10px;
+  margin-bottom: 10px;
+  user-select: all;
+}
+.domain-panel summary {
+  cursor: pointer;
+  color: #94352c;
+  margin-top: 12px;
+}
+.domain-panel .remove {
+  background: #94352c;
+}

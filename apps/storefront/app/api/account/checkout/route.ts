@@ -150,7 +150,7 @@ export async function POST(request: Request) {
             customerEmail: sessionUser.email,
             shippingAddress,
           })
-          await attachMolliePaymentToOrder(order.id, molliePayment.paymentId)
+          await attachMolliePaymentToOrder(order.id, molliePayment)
 
           runAfterResponse(async () => {
             await sendNewOrderNotification({
@@ -253,7 +253,7 @@ export async function POST(request: Request) {
           customerEmail: customer.email,
           shippingAddress,
         })
-        await attachMolliePaymentToOrder(order.id, molliePayment.paymentId)
+        await attachMolliePaymentToOrder(order.id, molliePayment)
 
         runAfterResponse(async () => {
           await sendNewOrderNotification({
@@ -367,6 +367,7 @@ export async function POST(request: Request) {
     if (message === "Duplicate checkout" || message === "Shipping changed" || message === "Shipping unavailable") {
       return NextResponse.json({ error: message }, { status: 409 })
     }
-    return NextResponse.json({ error: message }, { status: 400 })
+    const safe = /^(Discount |This discount |Minimum eligible total |Cart |Only [0-9]+ of |One or more products are invalid)/.test(message) || message.endsWith(" is sold out")
+    return NextResponse.json({ error: safe ? message : "Checkout failed" }, { status: 400 })
   }
 }

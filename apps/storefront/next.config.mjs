@@ -30,7 +30,7 @@ const securityHeaders = [
 ]
 
 const nextConfig = {
-  allowedDevOrigins: ["nangarwear.localhost", "testshop.localhost"],
+  allowedDevOrigins: ["*.localhost", "**.demo.localhost"],
   images: {
     unoptimized: true,
     formats: ["image/avif", "image/webp"],

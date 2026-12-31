@@ -1,13 +1,15 @@
+import {trustedOrigin} from "./shop-origin"
 import "server-only"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { cache } from "react"
 import { headers } from "next/headers"
 import type { PoolClient, QueryResultRow } from "pg"
-import { resolveHost, runtime, type Route } from "./db/runtime"
+import { callbackShop, resolveHost, runtime, type Route } from "./db/runtime"
 
 const jobs = new AsyncLocalStorage<Route>()
 const requestRoute = cache(async () => {
   const h = await headers()
+  if(h.get("x-shop-access")==="callback"&&h.get("x-shop-callback"))return callbackShop(h.get("x-shop-callback")!)
   return resolveHost(h.get("host") ?? "", h.get("x-shop-access"))
 })
 const context = () => jobs.getStore() ?? requestRoute()
@@ -16,14 +18,8 @@ export async function tenantId() {
   return (await context()).tenant_id
 }
 
-export async function primaryShopOrigin(saved?: string | null) {
-  const { primary_hostname: host } = await context()
-  if (!host.endsWith(".localhost")) return "https://" + host
-  if (saved) {
-    const url = new URL(saved)
-    if (url.hostname === host) return url.origin
-  }
-  return "http://" + host + ":3000"
+export async function primaryShopOrigin() {
+  return trustedOrigin((await context()).primary_hostname)
 }
 
 export async function forEachActiveShop(task: () => Promise<unknown>) {

@@ -44,11 +44,11 @@ function extractUploadId(url: string): string | null {
   return match?.[1] ?? null
 }
 
-export function AdminSettingsScreen({ initialSettings, setupProgress }: { initialSettings: ShopSettings; setupProgress: number }) {
+export function AdminSettingsScreen({ initialSettings, setupProgress, managedDomains=false }: { managedDomains?:boolean; initialSettings: ShopSettings; setupProgress: number }) {
   const ta = useTranslations("admin")
   const router = useRouter()
   const { user } = useSession()
-  const canEditUrl = user?.role === "admin"
+  const canEditUrl = !managedDomains && user?.role === "admin"
   const shopUrl = useShopUrl(initialSettings.publicUrl)
   const [shopSettings, setShopSettings] = useState(initialSettings)
   const [settingsSaving, setSettingsSaving] = useState(false)

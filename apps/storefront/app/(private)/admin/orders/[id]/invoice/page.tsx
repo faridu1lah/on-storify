@@ -1,3 +1,4 @@
+import { requireScope } from "@/lib/auth-guard"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { PrintInvoiceButton } from "@/components/admin/print-invoice-button"
@@ -11,6 +12,7 @@ import { getFormatter, getTranslations } from "next-intl/server"
 export const dynamic = "force-dynamic"
 
 export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string; embedded?: string }> }) {
+  if (!(await requireScope("orders.read")).user) notFound()
   const format = await getFormatter()
   const ta = await getTranslations("admin")
   const { id } = await params
@@ -30,6 +32,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       <header className="invoice-header flex items-start justify-between border-b border-black/15 pb-6">
         <div>
           <h1 className="text-2xl font-bold">{company.name}</h1>
+          {company.publicUrl && <p className="text-sm">{company.publicUrl}</p>}
           {company.contactAddress ? <p className="mt-2 whitespace-pre-line text-sm text-black/60">{company.contactAddress}</p> : null}
           {company.contactEmail ? <p className="text-sm text-black/60">{company.contactEmail}</p> : null}
           {company.contactPhone ? <p className="text-sm text-black/60">{company.contactPhone}</p> : null}

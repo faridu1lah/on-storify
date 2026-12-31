@@ -49,6 +49,7 @@ export default async function AdminOrderDetailsPage({ params }: PageProps) {
       <div className="mb-8 hidden items-start justify-between border-b border-border pb-6 print:flex">
         <div>
           <p className="text-2xl font-bold">{company.name}</p>
+          {company.publicUrl && <p className="text-sm">{company.publicUrl}</p>}
           {company.contactAddress ? <p className="mt-1 whitespace-pre-line text-sm text-muted-foreground">{company.contactAddress}</p> : null}
           {company.contactEmail ? <p className="text-sm text-muted-foreground">{company.contactEmail}</p> : null}
           {company.contactPhone ? <p className="text-sm text-muted-foreground">{company.contactPhone}</p> : null}

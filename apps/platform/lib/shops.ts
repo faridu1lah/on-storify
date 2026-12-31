@@ -1,6 +1,5 @@
-import { domainToASCII } from "node:url"
-import { isIP } from "node:net"
 import { z } from "zod"
+import { details, registrationFor } from "./registration.mjs"
 import { audit, type Tx } from "./db"
 
 export const statuses = {
@@ -15,43 +14,8 @@ export const statuses = {
 export type Status = keyof typeof statuses
 export const features = { reviews: "Productreviews", wishlist: "Verlanglijst", newsletter: "Nieuwsbrief" }
 export const domain = process.env.PLATFORM_DOMAIN || "localhost"
-export const version = "0009"
-const reserved = new Set(["admin", "api", "www", "mail", "support", "platform", "hooks"])
-const label = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
-const details = z.object({
-  name: z.string().trim().min(2).max(100),
-  owner_name: z.string().trim().min(2).max(100),
-  owner_email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
-  default_locale: z.enum(["nl", "en"]),
-  currency: z.enum(["EUR", "USD"]),
-})
-const registration = details.extend({
-  slug: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(label)
-    .refine((s) => !reserved.has(s)),
-  hostname: z
-    .string()
-    .trim()
-    .max(254)
-    .refine((s) => !/[\s:/@?#\\%]/.test(s))
-    .transform((s) => (s ? domainToASCII(s.replace(/\.$/, "")).toLowerCase() : ""))
-    .refine(
-      (s) =>
-        !s ||
-        (s.length <= 253 &&
-          !isIP(s) &&
-          s.includes(".") &&
-          s.split(".").every((l) => label.test(l)) &&
-          s !== domain &&
-          !s.endsWith("." + domain) &&
-          !s.endsWith(".localhost")),
-    )
-    .default(""),
-  request_key: z.uuid(),
-})
+export { version } from "./release.mjs"
+const registration = registrationFor(domain)
 export class Invalid extends Error {}
 export async function change(tx: Tx, actor: string, form: FormData) {
   const values = Object.fromEntries(form)
@@ -82,12 +46,29 @@ export async function change(tx: Tx, actor: string, form: FormData) {
   }
   const id = z.uuid().parse(values.id)
   const [shop] = await tx.$queryRaw<
-    { slug: string; name: string; status: Status }[]
-  >`SELECT slug,name,status::text FROM tenants WHERE id=${id}::uuid FOR UPDATE`
-  if (!shop || shop.status === "archived") throw new Invalid()
+    { slug: string; name: string; status: Status; owner_email: string }[]
+  >`SELECT slug,name,owner_email,status::text FROM tenants WHERE id=${id}::uuid FOR UPDATE`
+  if (
+    !shop ||
+    shop.status === "archived" ||
+    shop.status === "provisioning" ||
+    (await tx.provisioning_jobs.count({ where: { tenant_id: id, status: "running" } }))
+  )
+    throw new Invalid()
   let action: string
   if (values.action === "edit") {
     const data = details.parse(values)
+    if (data.owner_email !== shop.owner_email) {
+      if (
+        shop.status === "setup" &&
+        (await tx.tenant_invitations.count({ where: { tenant_id: id, used_at: { not: null } } }))
+      )
+        throw new Invalid()
+      await tx.tenant_invitations.updateMany({
+        where: { tenant_id: id, used_at: null, revoked_at: null },
+        data: { revoked_at: new Date() },
+      })
+    }
     await tx.tenants.update({ where: { id }, data })
     action = "Gegevens gewijzigd"
   } else if (values.action === "features") {
@@ -105,10 +86,7 @@ export async function change(tx: Tx, actor: string, form: FormData) {
     if (target === "active" && shop.status !== "suspended") throw new Invalid()
     if (target === "suspended" && shop.status !== "active") throw new Invalid()
     if (target === "archived") {
-      if (shop.status === "provisioning" || values.confirm !== shop.slug || values.archive !== "on")
-        throw new Invalid()
-      if (await tx.provisioning_jobs.count({ where: { tenant_id: id, status: "running" } }))
-        throw new Invalid()
+      if (values.confirm !== shop.slug || values.archive !== "on") throw new Invalid()
       await tx.provisioning_jobs.updateMany({
         where: { tenant_id: id, status: "pending" },
         data: { status: "cancelled", finished_at: new Date() },

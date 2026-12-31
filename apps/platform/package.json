@@ -11,9 +11,11 @@
     "predev": "npm run generate:platform --prefix ../.."
   },
   "dependencies": {
+    "@types/nodemailer": "^8.0.2",
     "bcryptjs": "^3.0.3",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
+    "nodemailer": "^11.4.1",
     "otpauth": "^9.6.0",
     "qrcode": "^1.5.4",
     "react": "19.3.1",

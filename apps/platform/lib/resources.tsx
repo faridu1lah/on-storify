@@ -1,3 +1,7 @@
+import { localMailbox } from "./invitations"
+import { DomainPanel } from "../../shared/domains"
+import { domains as listDomains } from "./domains"
+import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Actions, Badge, Table, Panel, date } from "./ui"
 import { db } from "./db"
@@ -29,6 +33,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
     return (
       <section className="panel pad">
         <h2>{domain}</h2>
+        <Link href="/domeinen">Domeinen beheren →</Link>
         <p>Sessies verlopen na acht uur. Intrekken meldt je op alle apparaten af.</p>
         <form method="post" action="/manage">
           <button name="action" value="revoke">
@@ -57,6 +62,14 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
     )
   }
   if (page === "domeinen" || page === "verificaties") {
+    if (id)
+      return (
+        <DomainPanel
+          id={id}
+          rows={(await listDomains({ id, operation: "list" }, { viewer: true })) || []}
+          local={!process.env.PLATFORM_DOMAIN}
+        />
+      )
     const domains = await client.tenant_domains.findMany({
       where:
         page === "domeinen"
@@ -70,7 +83,9 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
         cols={["Webshop", "Domein", "Type", "Status", "Geverifieerd"]}
         rows={domains.map((d) => [
           d.tenants.name,
-          d.hostname,
+          <Link key={d.id} href={"/webshops/" + d.tenant_id + "/domeinen"}>
+            {d.hostname}
+          </Link>,
           d.type,
           <Badge key={d.id} value={d.status} />,
           date(d.verified_at),
@@ -81,34 +96,71 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
   if (page === "databases" || page === "migraties") {
     const databases = await client.tenant_databases.findMany({
       where,
-      select: { ...tenant, provider: true, database_name: true, schema_version: true, status: true },
+      select: {
+        ...tenant,
+        provider: true,
+        tenant_id: true,
+        database_name: true,
+        database_role: true,
+        schema_version: true,
+        status: true,
+      },
+    })
+    const runs = await client.migration_runs.findMany({
+      where,
+      include: tenant,
+      orderBy: { started_at: "desc" },
+      take: 50,
+    })
+    const open = await client.migration_runs.findMany({
+      where: { ...where, version, status: { in: ["pending", "running", "failed"] } },
     })
     return (
       <>
         <Panel title={heading}>
           <Table
-            cols={["Webshop", "Provider", "Database", "Schema", "Doel", "Status"]}
+            cols={["Webshop", "Provider", "Database", "Rol", "Schema", "Doel", "Status", "Migratie"]}
             rows={databases.map((d) => [
               d.tenants.name,
               d.provider,
               d.database_name,
+              d.database_role,
               d.schema_version,
               version,
-              d.status,
+              d.status === "failed" ? "Ongebruikt · controle vereist" : d.status,
+              d.status === "active" && d.provider === "docker"
+                ? (() => {
+                    const job = open.find((j) => j.tenant_id === d.tenant_id)
+                    if (job && job.status !== "failed") return <Badge key={job.id} value={job.status} />
+                    return (
+                      <form key={d.tenant_id} action="/manage" method="post">
+                        <input type="hidden" name="id" value={d.tenant_id} />
+                        {job && <input type="hidden" name="run" value={job.id} />}
+                        <button name="action" value={job ? "retryMigration" : "migrate"}>
+                          {job ? "Hervatten" : d.schema_version === version ? "Controleren" : "Migreren"}
+                        </button>
+                        {job?.safe_error && <small>{job.safe_error}</small>}
+                      </form>
+                    )
+                  })()
+                : "—",
             ])}
           />
         </Panel>
         {page === "migraties" && (
           <Panel title="Laatste uitvoeringen">
             <Table
-              cols={["Webshop", "Versie", "Status", "Start"]}
-              rows={(
-                await client.migration_runs.findMany({
-                  include: tenant,
-                  orderBy: { started_at: "desc" },
-                  take: 50,
-                })
-              ).map((m) => [m.tenants.name, m.version, m.status, date(m.started_at)])}
+              cols={["Webshop", "Versie", "Status", "Stap", "Pogingen", "Start", "Einde", "Melding"]}
+              rows={runs.map((m) => [
+                m.tenants.name,
+                m.version,
+                m.status,
+                m.checkpoint,
+                m.attempts,
+                date(m.started_at),
+                m.finished_at ? date(m.finished_at) : "—",
+                m.safe_error ?? "—",
+              ])}
             />
           </Panel>
         )}
@@ -117,31 +169,111 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
   }
   const jobs = await client.provisioning_jobs.findMany({
     where,
-    include: tenant,
+    include: { ...tenant, provisioning_steps: { orderBy: { started_at: "asc" } } },
     orderBy: { created_at: "desc" },
   })
   if (page === "taken")
     return (
-      <Table
-        cols={["Webshop", "Installatie", "Voorbeeldproducten", "Uitnodiging", "Aangevraagd"]}
-        rows={jobs.map((j) => [
-          j.tenants.name,
-          j.status,
-          j.sample_products ? "Ja" : "Nee",
-          j.send_invitation ? "Ja" : "Nee",
-          date(j.created_at),
-        ])}
-      />
+      <>
+        {!id && (
+          <Panel title="Installaties">
+            <Table
+              cols={["Webshop", "Status", "Voorbeelden", "Uitnodiging", "Aangevraagd", "Melding"]}
+              rows={jobs.map((j) => [
+                <Link key={j.id} href={"/webshops/" + j.tenant_id}>
+                  {j.tenants.name}
+                </Link>,
+                <Badge key="state" value={j.status} />,
+                j.sample_products ? "Ja" : "Nee",
+                j.send_invitation ? "Ja" : "Nee",
+                date(j.created_at),
+                j.safe_error || "—",
+              ])}
+            />
+          </Panel>
+        )}
+        <Panel title="Onderhoud">
+          <Table
+            cols={["Taak", "Status", "Pogingen", "Gepland", "Melding"]}
+            rows={(
+              await client.maintenance_jobs.findMany({ where, orderBy: { slot: "desc" }, take: 50 })
+            ).map((j) => [j.kind, j.status, j.attempts, date(j.slot), j.safe_error ?? "—"])}
+          />
+        </Panel>
+        <Panel title="Installatiestappen">
+          <Table
+            cols={["Webshop", "Stap", "Status", "Pogingen", "Start", "Einde", "Melding"]}
+            rows={jobs.flatMap((j) =>
+              j.provisioning_steps.map((s) => [
+                j.tenants.name,
+                s.step,
+                <Badge key="state" value={s.status} />,
+                s.attempts,
+                date(s.started_at),
+                date(s.finished_at),
+                s.safe_error || "—",
+              ]),
+            )}
+            empty="Nog geen stappen uitgevoerd"
+          />
+        </Panel>
+        {jobs.some((j) => j.status === "failed") && (
+          <p role="alert">
+            Controleer de mislukte stap en de gereserveerde database en rol onder Databases voordat je de
+            installatie hervat. Er wordt niets automatisch gewist.
+          </p>
+        )}
+      </>
     )
-  const invitations = await client.tenant_invitations.findMany({ where, include: tenant })
+  const invitations = await client.tenant_invitations.findMany({
+    where,
+    include: tenant,
+    orderBy: { created_at: "desc" },
+  })
+  const eligible = await client.tenants.findMany({
+    where: {
+      id,
+      status: "setup",
+      tenant_invitations: { none: { used_at: { not: null } } },
+      provisioning_jobs: { none: { status: "running" } },
+    },
+    select: { id: true, name: true, owner_email: true },
+  })
   return (
     <>
-      <Panel title="Na installatie">
+      <Panel title="Eigenaar uitnodigen">
+        <div className="pad stack">
+          {localMailbox() && (
+            <p>Kies Testmail openen bij een openstaande uitnodiging. De link vervalt na 24 uur.</p>
+          )}
+          {eligible.length === 0 && <p>Geen webshops die op activatie wachten.</p>}
+          {eligible.map((shop) => (
+            <form key={shop.id} action="/manage" method="post" className="row">
+              <input type="hidden" name="id" value={shop.id} />
+              <span>
+                {shop.name} · {shop.owner_email}
+              </span>
+              <button name="action" value="invite">
+                {invitations.some((i) => i.tenant_id === shop.id) ? "Opnieuw versturen" : "Uitnodigen"}
+              </button>
+            </form>
+          ))}
+        </div>
+      </Panel>
+      <Panel title="Automatische uitnodigingen">
         <Table
           cols={["Webshop", "Aanvraag"]}
           rows={jobs
-            .filter((j) => j.send_invitation && j.status === "pending")
-            .map((j) => [j.tenants.name, "In wachtrij"])}
+            .filter(
+              (j) =>
+                j.send_invitation &&
+                j.status !== "cancelled" &&
+                !invitations.some((i) => i.tenant_id === j.tenant_id),
+            )
+            .map((j) => [
+              j.tenants.name,
+              j.status === "succeeded" ? "Wacht op verzending" : "Wacht op installatie",
+            ])}
         />
       </Panel>
       <Panel title="Uitnodigingen">
@@ -150,13 +282,19 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
           rows={invitations.map((i) => [
             i.tenants.name,
             i.email,
-            i.revoked_at
-              ? "Ingetrokken"
-              : i.used_at
-                ? "Gebruikt"
-                : i.expires_at < new Date()
-                  ? "Verlopen"
-                  : "Open",
+            i.revoked_at ? (
+              "Ingetrokken"
+            ) : i.used_at ? (
+              "Gebruikt"
+            ) : i.expires_at < new Date() ? (
+              "Verlopen"
+            ) : localMailbox() ? (
+              <a key={i.id} target="_blank" rel="noreferrer" href={"/local-mail/" + i.id}>
+                Testmail openen ↗
+              </a>
+            ) : (
+              "Open"
+            ),
             date(i.expires_at),
           ])}
         />

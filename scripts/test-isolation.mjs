@@ -1,3 +1,8 @@
+import {mkdtempSync,rmSync} from "node:fs"
+import {tmpdir} from "node:os"
+import {testDomains,mockVercel} from "./test-domains.mjs"
+import {testInstall} from "./test-install.mjs"
+const roles=[]
 import assert from "node:assert/strict"
 import { randomBytes, randomUUID, createHash } from "node:crypto"
 import { spawn } from "node:child_process"
@@ -22,7 +27,8 @@ const portProbe = createServer().listen(0,"127.0.0.1")
 await once(portProbe,"listening")
 const port = portProbe.address().port
 portProbe.close()
-let app
+const mail=mkdtempSync(tmpdir()+"/storify-mail-")
+let app,platformApp
 
 async function temporary(label,role) {
   const name = "isolation_"+label+"_"+suffix
@@ -38,8 +44,8 @@ async function temporary(label,role) {
 async function call(host,path,options={}) {
   const authority = host+".localhost:"+port
   return new Promise((resolve,reject)=>{
-    const req = request({hostname:"127.0.0.1",port,path,method:options.body?"POST":"GET",
-      headers:{host:authority,origin:"http://"+authority,"content-type":"application/json",...options.headers}},
+    const req = request({hostname:"127.0.0.1",port,path,method:options.method||(options.body?"POST":"GET"),
+      headers:{host:authority,origin:"http://"+authority,"content-type":"application/json",...options.headers,...(options.method==="DELETE"&&options.body?{"content-length":Buffer.byteLength(JSON.stringify(options.body))}:{})}},
       res=>{
         let text=""
         res.setEncoding("utf8")
@@ -48,7 +54,7 @@ async function call(host,path,options={}) {
       })
     req.setTimeout(15000,()=>req.destroy(Error("Timeout")))
     req.on("error",reject)
-    req.end(typeof options.body==="string" ? options.body : options.body ? JSON.stringify(options.body):undefined)
+    req.end(typeof options.body==="string"||Buffer.isBuffer(options.body) ? options.body : options.body ? JSON.stringify(options.body):undefined)
   })
 }
 
@@ -70,7 +76,7 @@ async function checkShop(shop) {
 
 try {
   const platform = await temporary("platform","platform_dev_reader")
-  for (const migration of ["0001_platform","0002_suspended_callbacks","0003_superadmin"])
+  for (const migration of ["0001_platform","0002_suspended_callbacks","0003_superadmin","0004_queue"])
     await platform.db.query(sql("database/platform/migrations/"+migration+"/migration.sql"))
   await platform.db.query("GRANT SELECT ON storefront_routes TO platform_dev_reader")
   const shops = []
@@ -90,18 +96,33 @@ try {
     const status = next=>platform.db.query("UPDATE tenants SET status=$1 WHERE id=$2",[next,id])
     await status("provisioning")
     await platform.db.query("INSERT INTO tenant_domains(tenant_id,hostname,type,status,is_primary,verified_at) VALUES($1,$2,'subdomain','active',true,now())",[id,host+".localhost"])
-    await platform.db.query("INSERT INTO tenant_databases(tenant_id,provider,project_id,branch_id,database_name,database_role,encrypted_connection_url,schema_version,status) VALUES($1,'docker','test','local',$2,$3,$4,'0009','active')",[id,name,role,encrypt(connection,key,id,"v1")])
+    await platform.db.query("INSERT INTO tenant_databases(tenant_id,provider,project_id,branch_id,database_name,database_role,encrypted_connection_url,schema_version,status) VALUES($1,'docker','test','local',$2,$3,$4,'0010','active')",[id,name,role,encrypt(connection,key,id,"v1")])
     await status("setup")
-    shops.push({db,host,id,price,color,shipping,status})
+    shops.push({db,name,host,id,price,color,shipping,status})
   }
-  app = spawn(process.execPath,["../../node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(port)],{
-    cwd:"apps/storefront",stdio:"inherit",env:{PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:"1",
-      STOREFRONT_JWT_SECRET:randomBytes(32).toString("hex"),TENANT_CREDENTIALS_KEY:key,PLATFORM_DATABASE_READ_URL:platform.connection}
+  await mockVercel()
+  const probe=createServer().listen(0,"127.0.0.1")
+  await once(probe,"listening")
+  const platformPort=probe.address().port
+  probe.close()
+  const secret=randomBytes(32).toString("hex")
+  const base="http://127.0.0.1:"+platformPort
+  const internal=(body,auth=true)=>fetch(base+"/api/internal/domains",{method:"POST",headers:{origin:base,authorization:auth?"Bearer "+secret:"","content-type":"application/json"},body:JSON.stringify(body)})
+  platformApp=spawn(process.execPath,["../../node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(platformPort)],{
+    cwd:"apps/platform",stdio:["ignore","pipe","pipe"],env:{PATH:process.env.PATH,HOME:process.env.HOME,PLATFORM_DOMAIN:"",DOMAIN_PROVIDER:"",VERCEL:"",NEXT_TELEMETRY_DISABLED:"1",LOCAL_MAIL_DIR:mail,TENANT_CREDENTIALS_KEY:key,LOCAL_STOREFRONT_PORT:String(port),DOMAIN_API_SECRET:secret,PLATFORM_DATABASE_URL:url(platform.name,"platform_dev_app")}
   })
+  app = spawn(process.execPath,["../../node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(port)],{
+    cwd:"apps/storefront",stdio:["ignore","pipe","pipe"],env:{PATH:process.env.PATH,HOME:process.env.HOME,PLATFORM_DOMAIN:"",DOMAIN_PROVIDER:"",VERCEL:"",NEXT_TELEMETRY_DISABLED:"1",
+      DOMAIN_API_SECRET:secret,LOCAL_PLATFORM_PORT:String(platformPort),LOCAL_STOREFRONT_PORT:String(port),STOREFRONT_JWT_SECRET:randomBytes(32).toString("hex"),TENANT_CREDENTIALS_KEY:key,PLATFORM_DATABASE_READ_URL:platform.connection}
+  })
+  const logs=[]
+  for(const proc of [app,platformApp])for(const stream of [proc.stdout,proc.stderr])stream.on("data",chunk=>logs.push(chunk))
   for(let i=0;i<60;i++) {
     if (app.exitCode!==null) throw Error("Next start failed")
     try { await call("unknown","/"); break } catch { await sleep(250) }
   }
+  const issue=async id=>assert.equal((await fetch(base+"/api/internal/onboarding",{method:"POST",headers:{origin:base,authorization:"Bearer "+secret,"content-type":"application/json"},body:JSON.stringify({operation:"invite",id})})).status,200)
+  await testInstall({mail,issue,platform,admin,url,key,port,call,dbs,roles})
   const [a,b] = shops
   assert.equal((await call("alpha","/")).code,503)
   assert.equal((await call("alpha","/login")).code,200)
@@ -118,10 +139,16 @@ try {
       const response=await call(shop.host,path)
       assert.equal(response.code,200,path)
       assert.ok(response.text.includes(shop.host+".localhost"),path)
+      if(path==="/"){
+        const canonical=response.text.match(/rel="canonical" href="([^"]+)"/)?.[1]
+        assert.equal(new URL(canonical).href,"http://"+shop.host+".localhost:"+port+"/")
+      }
       assert.ok(!response.text.includes((shop===a?"beta":"alpha")+".localhost"),path)
     }
   }
   await Promise.all([...shops,...shops].map(checkShop))
+  const {measure}=await import("./acceptance.mjs")
+  await measure(call,shops,admin)
   await a.db.query("UPDATE products SET price=19; UPDATE company SET primary_color='#115599'; UPDATE shipping_rules SET cost=5")
   Object.assign(a,{price:19,color:"#115599",shipping:5})
   await Promise.all(shops.map(checkShop))
@@ -144,6 +171,8 @@ try {
   assert.equal((await call("beta","/api/account/profile",first)).code,401)
   assert.equal((await call("alpha","/api/account/profile",first)).code,200)
   assert.equal((await call("alpha","/api/admin/company",first)).code,403)
+  assert.equal((await call("alpha","/api/admin/orders/export",first)).code,403)
+  assert.notEqual((await call("alpha","/admin/orders/"+user+"/invoice",first)).code,200)
   assert.equal((await call("alpha","/api/auth/logout",{...first,body:{}})).code,200)
   assert.equal(await me("alpha",first),null)
   assert.ok(await me("alpha",second))
@@ -162,17 +191,28 @@ try {
   await b.db.query("UPDATE shop_sessions SET expires_at=now()-interval '1 minute' WHERE id=$1",[sessionId])
   assert.equal(await me("beta",other),null)
   console.log("OK · identical user IDs, cookies, role, origin, expiry, revocation, verification and reset")
+  await testDomains({platform,call,login,a,b,port,internal})
+  const {testRecovery}=await import("./test-recovery.mjs")
+  await testRecovery(a,b,platform,mail)
   await a.status("suspended")
   assert.equal((await call("alpha","/api/account/checkout",{body:{}})).code,503)
   assert.equal((await call("alpha","/api/company",{headers:{"x-shop-access":"callback"}})).code,503)
   assert.equal((await call("alpha","/api/mollie/webhook",{body:"id=local_nonexistent",headers:{"content-type":"application/x-www-form-urlencoded",origin:""}})).code,200)
   await checkShop(b)
+  await a.status("active")
+  assert.equal((await call("alpha","/api/company")).code,200)
+  await a.status("suspended")
   await a.status("archived")
   assert.equal((await call("alpha","/")).code,404)
-  console.log("OK · setup, suspension, callback and archive")
+  const output=Buffer.concat(logs).toString()
+  for(const value of [password,key,secret,platform.connection,email])assert.ok(!output.includes(value),"Sensitive test value in server logs")
+  console.log("OK · setup, suspension, callback, archive and log checks")
 } finally {
+  if(platformApp && platformApp.exitCode===null){platformApp.kill("SIGTERM"); await once(platformApp,"exit")}
   if(app && app.exitCode===null){app.kill("SIGTERM"); await once(app,"exit")}
   for(const c of connections) await c.end()
-  for(const name of dbs) await admin.query("DROP DATABASE "+name+" WITH (FORCE)")
+  for(const name of dbs) await admin.query("DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+  for(const role of roles) await admin.query("DROP ROLE IF EXISTS "+role)
+  rmSync(mail,{recursive:true,force:true})
   await admin.end()
 }

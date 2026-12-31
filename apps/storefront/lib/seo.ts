@@ -1,3 +1,4 @@
+import {shopUrl} from "./shop-origin"
 import type { Metadata } from "next"
 import type { CompanySettings } from "@/lib/services/company.service"
 
@@ -37,7 +38,7 @@ export function createSeo(siteUrl: string) {
   function absoluteUrl(path = "/") {
     if (/^https?:\/\//i.test(path)) return path
     const normalizedPath = path.startsWith("/") ? path : `/${path}`
-    return new URL(normalizedPath, `${siteUrl}/`).toString()
+    return shopUrl(siteUrl,normalizedPath)
   }
 
   function absoluteImageUrl(image?: string | null) {
@@ -161,11 +162,11 @@ export function createSeo(siteUrl: string) {
       description: resolvedDescription,
       keywords: resolvedKeywords.length ? resolvedKeywords : undefined,
       alternates: {
-        canonical: canonicalPath || path,
+        canonical: canonicalPath || path ? shopUrl(siteUrl,canonicalPath || path || "/") : undefined,
       },
       openGraph: {
         type,
-        url: absoluteUrl(canonicalPath || path),
+        url: shopUrl(siteUrl,canonicalPath || path || "/"),
         title: resolvedSocialTitle,
         description: resolvedDescription,
         siteName,

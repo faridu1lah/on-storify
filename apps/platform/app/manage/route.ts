@@ -1,3 +1,6 @@
+import { version, checksum } from "@/lib/release.mjs"
+import { invite } from "@/lib/invitations"
+import { domains } from "@/lib/domains"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { session, login, cookie, ttl } from "@/lib/auth"
@@ -40,6 +43,56 @@ export async function POST(request: Request) {
     return response
   }
   try {
+    if (action === "migrate" || action === "retryMigration") {
+      const id = z.uuid().parse(form.get("id"))
+      await db().$transaction(async (tx) => {
+        const target = await tx.tenant_databases.findFirst({
+          where: {
+            tenant_id: id,
+            status: "active",
+            provider: "docker",
+            tenants: { status: { in: ["setup", "active", "suspended"] } },
+          },
+        })
+        if (!target) throw new Invalid()
+        if (action === "retryMigration") {
+          const result = await tx.migration_runs.updateMany({
+            where: {
+              id: z.uuid().parse(form.get("run")),
+              tenant_id: id,
+              status: "failed",
+              version,
+              checksum,
+            },
+            data: { status: "pending", due_at: new Date(), finished_at: null, safe_error: null, attempts: 0 },
+          })
+          if (!result.count) throw new Invalid()
+        } else {
+          if (
+            await tx.migration_runs.count({
+              where: { tenant_id: id, status: { in: ["pending", "running", "failed"] }, version },
+            })
+          )
+            throw new Invalid()
+          await tx.migration_runs.create({ data: { tenant_id: id, status: "pending", version, checksum } })
+        }
+        await audit(tx, actor, action === "migrate" ? "Migratie gepland" : "Migratie hervat", version, id)
+      })
+      return go("/migraties?saved=1")
+    }
+    if (action === "invite") {
+      const id = z.uuid().parse(form.get("id"))
+      try {
+        await invite(id, actor)
+      } catch {
+        return go("/webshops/" + id + "/uitnodigingen?error=invite")
+      }
+      return go("/webshops/" + id + "/uitnodigingen?saved=1")
+    }
+    if (action === "domain") {
+      await domains(Object.fromEntries(form), { admin: actor })
+      return go("/webshops/" + z.uuid().parse(form.get("id")) + "/domeinen?saved=1")
+    }
     const id = await db().$transaction((tx) => change(tx, actor, form))
     return go("/webshops/" + id + "?saved=1")
   } catch (error) {
@@ -52,7 +105,11 @@ export async function POST(request: Request) {
     await audit(db(), actor, "Wijziging geweigerd", code, undefined, "Geweigerd")
     const id = z.uuid().safeParse(form.get("id"))
     return go(
-      (action === "create" ? "/webshops/nieuw" : id.success ? "/webshops/" + id.data : "/webshops") +
+      (action === "create"
+        ? "/webshops/nieuw"
+        : id.success
+          ? "/webshops/" + id.data + (action === "domain" ? "/domeinen" : "")
+          : "/webshops") +
         "?error=" +
         code,
     )

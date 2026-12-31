@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     const redirectTo =
       user.role === "admin"
         ? setupStatus?.wizardCompleted
-          ? "/admin/overview"
+          ? request.headers.get("x-shop-access")==="setup"?"/admin/publish":"/admin/overview"
           : "/admin/setup"
         : user.role === "employee"
           ? (await import("@/lib/permissions")).firstAllowedAdminPath(user) ?? "/account"
