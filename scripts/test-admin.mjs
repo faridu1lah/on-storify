@@ -9,8 +9,8 @@ import { spawn } from "node:child_process"
 import { createServer } from "node:net"
 import { request } from "node:http"
 import { setTimeout as wait } from "node:timers/promises"
-import bcrypt from "bcryptjs"
-import { enroll } from "../apps/platform/lib/otp.mjs"
+import { URI } from "otpauth"
+import { firstAdmin } from "./first-admin.mjs"
 import { connect, localConfig } from "./platform-local.mjs"
 
 const mail = mkdtempSync(tmpdir() + "/admin-mail-")
@@ -33,14 +33,24 @@ try {
     "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO platform_dev_app; REVOKE ALL ON _prisma_migrations FROM platform_dev_app; REVOKE UPDATE, DELETE ON audit_logs FROM platform_dev_app; REVOKE DELETE ON tenants FROM platform_dev_app",
   )
   const master = randomBytes(32).toString("hex")
-  const email = "test@example.test",
-    password = randomUUID()
-  const { otp, encrypted } = enroll(master, email)
-  await db.query("INSERT INTO platform_users(email,password_hash,encrypted_totp_secret) VALUES($1,$2,$3)", [
-    email,
-    await bcrypt.hash(password, 6),
-    encrypted,
-  ])
+  const email = "test@example.test"
+  const urlUnderTest = new URL(url(name, "postgres"))
+  const create = (confirm, address = email) => firstAdmin(db, urlUnderTest, master, address, confirm)
+  await assert.rejects(create(() => "invalid"), /2FA-code/)
+  assert.equal((await db.query("SELECT FROM platform_users")).rowCount, 0)
+  let otp, password
+  await create((uri, generated) => {
+    otp = URI.parse(uri)
+    password = generated
+    return otp.generate()
+  })
+  const { encrypted_totp_secret: encrypted, last_totp_step } = (
+    await db.query("SELECT * FROM platform_users WHERE email=$1", [email])
+  ).rows[0]
+  assert.ok(encrypted.startsWith("v1:") && !encrypted.includes(otp.secret.base32))
+  assert.equal((await db.query("SELECT FROM audit_logs WHERE action='Beheerder aangemaakt'")).rowCount, 1)
+  await assert.rejects(create(() => assert.fail()), /bestaat al/)
+  await assert.rejects(create(() => assert.fail(), "second@example.test"), /bestaat al/)
   const server = createServer().listen(0, "127.0.0.1")
   await once(server, "listening")
   const { port } = server.address()
@@ -112,7 +122,8 @@ try {
       await post({ ...login, email: "none@example.test", password: "x".repeat(80) }),
       "/login?error=" + (i === 7 ? "limited" : "invalid"),
     )
-  login.code = otp.generate()
+  // The setup token is consumed. Use the next accepted time step for login.
+  login.code = otp.generate({ timestamp: Math.max(Date.now(), (Number(last_totp_step) + 1) * 30000) })
   const response = await call("/manage", login)
   assert.equal(response.location, "/")
   assert.ok(response.token.includes("HttpOnly") && !response.token.includes("Domain="))

@@ -31,3 +31,18 @@ Is een van de rollen eerder via SQL aangemaakt en ontbreekt het uitvoerbestand? 
 ## Lokale controle
 
 Met Docker en het lokale image postgres:17-alpine voert `npm run test:platform:setup` de proef uit in een tijdelijke container met een willekeurige loopbackpoort. De proef gebruikt geen externe verbindingsgegevens. De echte Neon-verbindingen en pooler worden pas bij de externe inrichting gecontroleerd.
+
+## Eerste superadmin met 2FA
+
+Voer dit na de platformsetup lokaal uit vanuit de hoofdmap. Gebruik een privéterminal zonder schermdeling of logopname. Voeg aan .env.neon.local naast PLATFORM_DIRECT_URL de exacte PLATFORM_JWT_SECRET van het Vercel-platformproject toe. Een afwijkende sleutel maakt de 2FA-code bij het inloggen onbruikbaar. Als PLATFORM_DIRECT_URL al is geëxporteerd, leest de opdracht beide waarden uit de shell.
+
+```sh
+npm run admin:create -- --neon beheer@voorbeeld.nl
+```
+
+1. Controleer het adres en bevestig het doel door de getoonde host/databasenaam over te nemen.
+2. Bewaar het eenmalig getoonde wachtwoord en scan de QR-code met je authenticator.
+3. Voer de zescijferige code in. Pas na controle worden het account en de auditregel samen opgeslagen.
+4. Wacht op de volgende code en log in op https://admin.jouwdomein.nl/login. Wis daarna de terminalgeschiedenis van het scherm, inclusief scrollback.
+
+De opdracht weigert een bestaande superadmin, ook als deze is uitgeschakeld, en overschrijft geen bestaande gebruiker. Bij een geweigerde code vervalt de nieuwe QR-inschrijving. Verwijder die uit je authenticator voordat je opnieuw begint.

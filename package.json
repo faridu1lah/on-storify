@@ -34,6 +34,7 @@
     "test:connections": "npm run generate:storefront && node scripts/test-connections.mjs",
     "pretest": "npm run generate:storefront",
     "test:isolation": "npm run build:platform && npm run build:storefront && node scripts/test-isolation.mjs",
+    "admin:create": "node scripts/admin-create.mjs",
     "admin:local": "node scripts/admin-local.mjs",
     "test:admin": "npm run build:platform && node scripts/test-admin.mjs",
     "db:tenant:create": "node scripts/create-tenant.mjs",

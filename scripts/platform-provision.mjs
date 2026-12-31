@@ -68,7 +68,7 @@ async function connection(url) {
   await client.connect()
   return client
 }
-async function inspect(db, url) {
+export async function inspect(db, url, requireCurrent = false) {
   const {
     rows: [row],
   } = await db.query(`SELECT current_database() AS name,current_user AS owner,
@@ -85,6 +85,7 @@ async function inspect(db, url) {
   const objects = await db.query(
     "SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p','v','m','f','S')",
   )
+  if (requireCurrent) guard(row.history, "Voer eerst de platformsetup uit.")
   if (!row.history) {
     guard(!objects.rowCount, "Database is niet leeg en heeft geen platformhistorie.")
   } else {
@@ -97,6 +98,7 @@ async function inspect(db, url) {
     )
     guard(
       applied.rowCount > 0 &&
+        (!requireCurrent || applied.rowCount === names.length) &&
         applied.rows.every(
           (r, i) =>
             r.finished_at &&
