@@ -187,26 +187,24 @@ Bij een [nieuwe GitHub-import](https://docs.railway.com/deployments/monorepo) ka
 
 1. Maak in Railway een lege service `on-storify-worker`. Selecteer de juiste omgeving en voeg het volledige blok van stap 5 toe bij **Variables**. Gebruik voor PLATFORM_DIRECT_URL bij voorkeur een directe platformverbinding met de beperkte rol `platform_app` uit vercel.env. Verwijder hiervoor alleen `-pooler` uit de host en behoud `sslmode=verify-full`. NEON_ADMIN_DIRECT_URL vereist de eigenaar van het winkelproject.
 2. Koppel via **Settings → Source → Connect Repo** de private repository `on-storify` en kies de bedoelde branch (standaard hier `master`). Laat **Root Directory** leeg of op `/`. In die hoofdmap staan `package.json` en `package-lock.json`. [Railpack](https://railpack.com/languages/node/) herkent daar Node.js en installeert de npm-pakketten automatisch. Voor deze deployment is geen eigen Dockerfile nodig.
-3. Verwijder `RAILWAY_DOCKERFILE_PATH` en eventuele oude handmatige Docker- of buildinstellingen. Stel in de [Railway-service](https://docs.railway.com/config-as-code) het configuratiepad in op `/apps/worker/railway.toml`. Zonder dit veld kun je dezelfde instellingen handmatig invullen.
+3. Verwijder `RAILWAY_DOCKERFILE_PATH` voor Railpack. Gebruik de [workerconfiguratie](../apps/worker/railway.ts) met [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code). Alleen pushen past deze configuratie niet toe. Gebruik vanuit de hoofdmap een actuele Railway CLI en installeer de SDK via `npm ci --include=dev`.
 
-| Instelling | Waarde |
-| --- | --- |
-| Builder | Railpack |
-| Build Command | `node --check apps/worker/index.mjs` |
-| Start Command | `npm run worker:start` |
-| Replicas | 1 |
-| Restart Policy | On Failure, maximaal 5 herstarts |
-
-4. Kies een Europese regio en laat de service continu draaien. Laat cron, publieke toegang en HTTP-healthcheck uit. Start pas wanneer de wachtrij, het Neon-doel en de Vercel-apps zijn gecontroleerd. Controleer in **Build Logs** de Node 24-detectie en npm-installatie. Controleer in **Deploy Logs** op `started` met provider `neon` en daarna `heartbeat`.
-5. Bij `npm: not found` of `node: not found` controleer je eerst of Railway de juiste GitHub-commit en repositoryroot gebruikt. Een extra npm-installatie in Build Command helpt pas als Node is gedetecteerd.
-
-**Optionele fallback.** Bewaar `apps/worker/Dockerfile` voor een eventuele Docker-build. Zorg dan dat het bestand in de gekozen Git-commit staat. Vervang alleen de sectie `[build]` in `apps/worker/railway.toml` door onderstaande regels en behoud `[deploy]`. Voor de normale Railpack-installatie sla je dit over.
-
-```toml
-[build]
-builder = "DOCKERFILE"
-dockerfilePath = "apps/worker/Dockerfile"
+```bash
+railway login
+railway link
+railway config plan --file apps/worker/railway.ts
 ```
+
+4. Controleer het gekoppelde project en de omgeving. De configuratie verwacht één service `on-storify-worker` uit `faridu1lah/on-storify` op `master`. Controleer de servicenaam vóór toepassing om een tweede worker te voorkomen. De negen bestaande omgevingswaarden blijven via `preserve()` op Railway. Vul ze vooraf in bij **Variables**. De configuratie stelt Node 24, de Neon-provider en een basisinterval van 5000 ms in. De benoemde partial beheert uitsluitend de worker. Stop als het plan onverwacht services aanmaakt, verwijdert of variabelen wist.
+5. Pas de configuratie alleen bij de beoogde livegang toe. De worker gaat dan openstaande taken verwerken.
+
+```bash
+railway config apply --file apps/worker/railway.ts
+```
+
+Railpack gebruikt de repositoryroot, bouwt met `npm run build -w apps/worker` en start met `npm run worker:start`. Eén replica blijft actief met maximaal vijf herstarts bij fouten. Controleer de buildlogs op Node en npm en de deploylogs op `started` en `heartbeat`. Bij ontbrekende commando’s controleer je de gedeployde commit, repositoryroot en het toegepaste plan.
+
+**Optionele fallback.** Voor een latere Docker-build moet `apps/worker/Dockerfile` in Git staan. Vervang dan het build-object in de workerconfiguratie door `build: { builder: "DOCKERFILE", dockerfilePath: "apps/worker/Dockerfile" }` en controleer het plan opnieuw.
 
 ### Monitoring en hervatten
 
