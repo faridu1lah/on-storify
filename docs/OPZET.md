@@ -142,6 +142,9 @@ Bevestig de getoonde platformhost/databasenaam. Bewaar het eenmalig getoonde wac
 Gebruik het volgende blok voor de Railway-service. Bewaar voor handmatig herstel desgewenst ook een privéversie in `.env.worker.local` op je Mac. Houd de directe beheerverbindingen en de Neon API-sleutel buiten beide Vercel-projecten. De projectnaam en de technische project-ID zijn verschillende waarden.
 
 ```bash
+# Railway → Node-versie voor Railpack, alleen nodig bij de Railway-service
+RAILPACK_NODE_VERSION=24
+
 # Railway → expliciet Neon inschakelen. Zonder deze instelling start de externe worker niet.
 WORKER_PROVIDER="neon"
 # Optioneel, basisinterval in milliseconden, toegestaan van 1000 tot 60000
@@ -180,10 +183,30 @@ Vraag op http://admin.localhost:3001/webshops/nieuw een testwinkel aan. Controle
 
 **Het starten van de service verwerkt direct bestaande openstaande en onderbroken aanvragen.** Controleer vooraf de wachtrij, het Neon-doel en de gekozen Git-revisie. Gebruik eerst een aparte testomgeving. De worker heeft geen nieuw databaseschema nodig.
 
+Bij een [nieuwe GitHub-import](https://docs.railway.com/deployments/monorepo) kan Railway de drie npm-workspaces herkennen. Kies alleen `@on-storify/worker`. Laat de twee webapps op Vercel. Controleer of de gekozen commit `apps/worker/package.json` bevat. Bij een bestaande service of ontbrekende detectie kun je dezelfde worker handmatig koppelen.
+
 1. Maak in Railway een lege service `on-storify-worker`. Selecteer de juiste omgeving en voeg het volledige blok van stap 5 toe bij **Variables**. Gebruik voor PLATFORM_DIRECT_URL bij voorkeur een directe platformverbinding met de beperkte rol `platform_app` uit vercel.env. Verwijder hiervoor alleen `-pooler` uit de host en behoud `sslmode=verify-full`. NEON_ADMIN_DIRECT_URL vereist de eigenaar van het winkelproject.
-2. Koppel dezelfde private GitHub-repository en kies de bedoelde branch. Laat **Root Directory** op de repositoryroot. Stel **Config File Path** in op `/apps/worker/railway.toml`. Controleer vóór de eerste deploy de [Railway-configuratie](https://docs.railway.com/config-as-code/reference).
-3. Het bestand kiest Railpack, `npm ci --include=dev` met syntaxcontrole en als startcommando `node apps/worker/index.mjs` (ook via `npm run worker:start`). Gebruik Node 24, één replica, een Europese regio, continu actief, geen cron, publiek domein of HTTP-healthcheck. Het herstartbeleid staat op maximaal vijf herstarts bij procesfouten.
-4. Start de deployment pas als de Vercel-apps, winkel-DNS, toegangsrechten en variabelen gereed zijn. Controleer in **Deploy Logs** op `started` met provider `neon` en daarna `heartbeat`. Een succesvolle start alleen bewijst nog geen werkende Neon-installatie.
+2. Koppel via **Settings → Source → Connect Repo** de private repository `on-storify` en kies de bedoelde branch (standaard hier `master`). Laat **Root Directory** leeg of op `/`. In die hoofdmap staan `package.json` en `package-lock.json`. [Railpack](https://railpack.com/languages/node/) herkent daar Node.js en installeert de npm-pakketten automatisch. Voor deze deployment is geen eigen Dockerfile nodig.
+3. Verwijder `RAILWAY_DOCKERFILE_PATH` en eventuele oude handmatige Docker- of buildinstellingen. Stel in de [Railway-service](https://docs.railway.com/config-as-code) het configuratiepad in op `/apps/worker/railway.toml`. Zonder dit veld kun je dezelfde instellingen handmatig invullen.
+
+| Instelling | Waarde |
+| --- | --- |
+| Builder | Railpack |
+| Build Command | `node --check apps/worker/index.mjs` |
+| Start Command | `npm run worker:start` |
+| Replicas | 1 |
+| Restart Policy | On Failure, maximaal 5 herstarts |
+
+4. Kies een Europese regio en laat de service continu draaien. Laat cron, publieke toegang en HTTP-healthcheck uit. Start pas wanneer de wachtrij, het Neon-doel en de Vercel-apps zijn gecontroleerd. Controleer in **Build Logs** de Node 24-detectie en npm-installatie. Controleer in **Deploy Logs** op `started` met provider `neon` en daarna `heartbeat`.
+5. Bij `npm: not found` of `node: not found` controleer je eerst of Railway de juiste GitHub-commit en repositoryroot gebruikt. Een extra npm-installatie in Build Command helpt pas als Node is gedetecteerd.
+
+**Optionele fallback.** Bewaar `apps/worker/Dockerfile` voor een eventuele Docker-build. Zorg dan dat het bestand in de gekozen Git-commit staat. Vervang alleen de sectie `[build]` in `apps/worker/railway.toml` door onderstaande regels en behoud `[deploy]`. Voor de normale Railpack-installatie sla je dit over.
+
+```toml
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "apps/worker/Dockerfile"
+```
 
 ### Monitoring en hervatten
 

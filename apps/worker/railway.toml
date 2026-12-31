@@ -1,9 +1,9 @@
 [build]
 builder = "RAILPACK"
-buildCommand = "npm ci --include=dev && node --check apps/worker/index.mjs"
+buildCommand = "node --check apps/worker/index.mjs"
 
 [deploy]
-startCommand = "node apps/worker/index.mjs"
+startCommand = "npm run worker:start"
 numReplicas = 1
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 5

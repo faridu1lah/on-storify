@@ -1,0 +1,15 @@
+{
+  "name": "@on-storify/worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "cd ../.. && node apps/worker/index.mjs",
+    "build": "node --check index.mjs && node --check queue.mjs && node --check service.mjs",
+    "test": "cd ../.. && node --test scripts/test-worker.mjs"
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "prisma": "7.10.1",
+    "zod": "^4.6.7"
+  }
+}
