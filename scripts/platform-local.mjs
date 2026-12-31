@@ -1,3 +1,4 @@
+import { deploy } from "./prisma-deploy.mjs"
 import { createCipheriv, createHash, randomBytes } from "node:crypto"
 import { execFileSync } from "node:child_process"
 import { appendFileSync, existsSync, readFileSync } from "node:fs"
@@ -22,12 +23,6 @@ export async function connect(url) {
   const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5000 })
   await client.connect()
   return client
-}
-export function prisma(args, target, url) {
-  execFileSync(process.execPath, ["node_modules/prisma/build/index.js", ...args, "--config", "database/"+target+"/prisma.config.ts"], {
-    stdio: "inherit", env: { HOME: process.env.HOME, PATH: process.env.PATH, CHECKPOINT_DISABLE: "1",
-      [target.toUpperCase()+"_DIRECT_URL"]: url }
-  })
 }
 function addSetting(file,key,value) {
   const old = parseEnv(readFileSync(file,"utf8"))[key]
@@ -54,7 +49,7 @@ export async function setupPlatform(sql, registerShops) {
     sql("postgres","GRANT CONNECT ON DATABASE platform_dev TO "+role+";")
   }
   sql(db,"GRANT USAGE, CREATE ON SCHEMA public TO platform_dev_migrator;")
-  prisma(["migrate","deploy"],"platform",url(db,migrator))
+  await deploy("platform", url(db, migrator))
   sql(db,`
     REVOKE ALL ON ALL TABLES IN SCHEMA public FROM platform_dev_reader, platform_dev_app;
     GRANT SELECT ON storefront_routes TO platform_dev_reader;
@@ -64,7 +59,6 @@ export async function setupPlatform(sql, registerShops) {
     GRANT SELECT, INSERT ON audit_logs TO platform_dev_app;
     REVOKE DELETE ON tenants FROM platform_dev_app;
   `)
-  if (!registerShops) return
   const version = process.env.LOCAL_CREDENTIAL_VERSION || "v1"
   if (!/^v[1-9]\d*$/.test(version)) throw Error("Ongeldige sleutelversie")
   const setting = version === "v1" ? "TENANT_CREDENTIALS_KEY" : "TENANT_CREDENTIALS_KEY_"+version.toUpperCase()
@@ -75,6 +69,7 @@ export async function setupPlatform(sql, registerShops) {
   if (addSetting(store,setting,key)!==key ||
       addSetting(store,"PLATFORM_DATABASE_READ_URL",url(db,reader))!==url(db,reader))
     throw Error("Lokale platforminstellingen verschillen")
+  if (!registerShops) return
   const c = await connect(url(db))
   try {
     await c.query("BEGIN")

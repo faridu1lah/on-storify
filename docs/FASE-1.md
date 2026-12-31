@@ -6,7 +6,7 @@ Gebruik Node 24, npm en een lokale Docker-engine met Compose v2. De lokale contr
 
 ```sh
 npm ci
-npm run db:local:setup
+npm run db:seed
 npm run dev
 ```
 
@@ -16,18 +16,18 @@ De setup start PostgreSQL 17 op 127.0.0.1:55432 en wacht op de healthcheck. Kies
 - Sinds [fase 3](FASE-3.md) tonen http://nangarwear.localhost:3000 en http://testshop.localhost:3000 ieder hun eigen lokale database.
 - Bij ontbrekende lokale DNS-resolutie kunnen alle drie namen naar 127.0.0.1 verwijzen.
 
-Gebruik npm run dev:platform of dev:storefront om één app te starten. npm run db:down bewaart het volume en npm run db:up start de server opnieuw. Herhaal db:local:setup voor ontbrekende migraties. Alleen voor het wissen en opnieuw vullen van alle drie lokale testdatabases bestaat npm run db:local:reset -- --confirm-local-reset. Dit commando gebruikt alleen de vaste Compose-service en vaste databasenamen. De aparte herstelcontainer van fase 0 blijft buiten deze workflow.
+Gebruik npm run dev:platform of dev:storefront om één app te starten. npm run db:down bewaart het volume en npm run db:up start de server opnieuw. Herhaal db:seed voor ontbrekende migraties. Alleen voor het wissen en opnieuw vullen van alle drie lokale testdatabases bestaat npm run db:reset -- --confirm-local-reset. Dit commando gebruikt alleen de vaste Compose-service en vaste databasenamen. De aparte herstelcontainer van fase 0 blijft buiten deze workflow.
 
 ## Database en builds
 
-De platformdatabase wordt sinds [fase 2](FASE-2.md) via Prisma ingericht. Beide winkels gebruiken de bestaande SQL, voorbeeldseed en migraties onder apps/storefront/db. De huidige runtime gebruikt pg tot fase 3. De twee Prisma-configuraties hebben eigen migratiemappen, gegenereerde clients en expliciete PLATFORM_DIRECT_URL en TENANT_DIRECT_URL voor de CLI. Geef deze alleen mee aan de bedoelde databaseopdracht. Genereer met npm run generate:platform of npm run generate:tenant. Gebruik geen db push op bestaande databases. De SQL-baseline, expressie-indexen en NULLS NOT DISTINCT moeten nog worden gecontroleerd voordat Prisma Migrate de bestaande scripts vervangt.
+Prisma beheert het platform en alle winkels. Alleen db:seed en de bevestigde lokale reset vullen lege demowinkels met voorbeeldgegevens.
 
 npm run build:platform en npm run build:storefront genereren de betreffende client. De site en metadata worden per verzoek gerenderd zodat de build geen winkeldata nodig heeft. Er zijn geen automatische schemawijzigingen bij dev, build of start. Voor runtimeverzoeken heeft de shop wel een database nodig.
 
 ## Controle
 
 - Lege checkout zonder lokale configuratie nagebootst met npm ci en een build met VERCEL_ENV=preview. Beide apps bouwen zonder database.
-- Na db:down en opnieuw db:local:setup bleven bedrijfs-ID’s en aantallen gelijk. Per testshop 6 producten, 2 gebruikers en 4 migraties. De rol van A heeft geen CONNECT op B.
+- Na db:down en opnieuw db:seed bleven bedrijfs-ID’s en aantallen gelijk. Per testshop 6 producten, 2 gebruikers en 4 migraties. De rol van A heeft geen CONNECT op B.
 - npm test gaf dezelfde 38 geslaagde tests als fase 0. npm run typecheck en npm run lint controleren beide apps.
 - Beide apps lokaal gestart. De drie hoofdpagina’s, /api/company, /cart en /login gaven HTTP 200. Geen echte betalingen, klantdata of externe e-mail gebruikt.
 

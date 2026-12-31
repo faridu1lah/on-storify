@@ -16,8 +16,8 @@ De eerste installatie heeft de npm-pakketten en PostgreSQL 17-image nodig. De te
 
 | Opdracht | Doel |
 |---|---|
-| npm run db:local:setup | Alle drie de lokale databases, rollen, migraties en testshops inrichten. |
-| npm run db:platform:setup | Alleen platform_dev en de platformrechten inrichten. Geen winkels registreren. |
+| npm run db:seed | Alle drie de lokale databases, rollen, migraties en testshops inrichten. |
+| npm run db:setup | Alleen platform_dev en de platformrechten inrichten. Geen winkels registreren. |
 | npm run test:platform | Na setup beide winkels, versleutelde verbindingen, rechten, domeinen en statusovergangen controleren. Testwijzigingen worden teruggedraaid. |
 | npm run test:baseline | Na setup twee tijdelijke lokale databases maken, schema’s vergelijken en alleen deze tijdelijke databases opruimen. |
 | npm run db:down | De lokale service stoppen met behoud van het volume. |
@@ -31,7 +31,7 @@ Sinds [fase 3](FASE-3.md) tonen http://nangarwear.localhost:3000 en http://tests
 - De domeintrigger verwijdert spaties en een afsluitende punt en maakt de host lowercase. De database accepteert alleen geldige ASCII-labels. Internationale namen vereisen later omzetting naar Punycode. Een host is wereldwijd uniek. Een winkel kan meerdere aliassen en historische databaseconfiguraties hebben, met maximaal één primair domein en één actieve database.
 - De normale statusvolgorde is pending → provisioning → setup → active. Na een fout kan de installatie via provisioning hervatten. Een geschorste shop kan weer actief worden. Archiveren is een eindstatus.
 - De lokale testwinkels Nangarwear demo en Testshop demo gebruiken tenant_a_dev en tenant_b_dev met verschillende rollen. De voorbeeldproducten, e-mails en ordernummers overlappen. Verbindingsgegevens worden versleuteld met AES-256-GCM, een willekeurige IV en de tenant-ID als aanvullende geauthenticeerde gegevens. De lokale sleutel hoort uitsluitend in de genegeerde appconfiguraties.
-- De bestaande SQL-bestanden en migraties 0005–0008 blijven leidend voor de huidige testwinkels. De Prisma-baseline bevat de SQL tot en met 0008 inclusief de oude migratietabel. De proef vergelijkt een lege installatie met een herstel van alleen het schema van de lokale testwinkel. Pas na gelijkheid wordt 0000_baseline via resolve gemarkeerd op de tijdelijke kopie, gevolgd door een tweede deploy. De echte winkels en de fase 0-herstelcontainer worden niet gemarkeerd of gewijzigd.
+- Prisma beheert alle schema’s. De baseline bevat de eerdere SQL tot en met 0008. De test vergelijkt de lege installatie met de lokale demo en controleert de historie na herstel van een synthetische database en een tweede deploy.
 - De vergelijking met de bewaarde schema-export van fase 0 liet alleen kolomvolgordeverschillen zien bij company.public_url en products.sku. Controleer bij een latere overstap iedere daadwerkelijke doeldatabase opnieuw. Prisma-introspectie kan de gedeeltelijk unieke relaties ten onrechte als enkelvoudig weergeven. Behoud de twee lijstrelaties en de SQL-constraints.
 
 ## Resultaat

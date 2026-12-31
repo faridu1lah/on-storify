@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { tenantSchema } from "./tenant-schema"
 import { PGlite } from "@electric-sql/pglite"
 import { it, expect, vi } from "vitest"
 import { syncMolliePaymentForOrder } from "@/lib/services/orders.service"
@@ -69,7 +69,7 @@ it("isolates identical payments, senders, messages and retry leases across shops
     for (shop of ["alpha", "beta"]) {
       const db = (databases[shop] = new PGlite())
       await db.exec(
-        readFileSync("db/schema.sql", "utf8").replace("CREATE EXTENSION IF NOT EXISTS pgcrypto;", ""),
+        tenantSchema,
       )
       await db.query("INSERT INTO users(name,email,password_hash) VALUES ('Test',$1,'x')", [
         shop + "@example.org",

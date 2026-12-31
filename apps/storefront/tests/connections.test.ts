@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { tenantSchema } from "./tenant-schema"
 import { PGlite } from "@electric-sql/pglite"
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { POST } from "@/app/api/admin/add-ons/connections/route"
@@ -19,7 +19,7 @@ vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail }) 
 
 beforeAll(async () => {
   vi.stubEnv("DATA_ENCRYPTION_KEY", "a".repeat(32))
-  await db.exec(readFileSync("db/schema.sql", "utf8").replace("CREATE EXTENSION IF NOT EXISTS pgcrypto;", ""))
+  await db.exec(tenantSchema)
 })
 beforeEach(async () => {
   vi.stubEnv("PLATFORM_DATABASE_READ_URL", "")

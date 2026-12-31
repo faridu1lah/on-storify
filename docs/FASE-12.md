@@ -2,13 +2,9 @@
 
 31 december 2026 · Geen toestemming voor publicatie. Geen live wijzigingen.
 
-## Proef herhalen
+## Historische proef
 
-Voer in de hoofdmap van on-storify met lokale Docker en de geïnstalleerde afhankelijkheden uit.
-
-```sh
-npm run test:cutover
-```
+De overstapproef is gearchiveerd. Nieuwe winkels starten leeg via Prisma. De [oude test](archief/cutover.test.mjs.txt) en [hulpfuncties](archief/offline-copy.mjs.txt) zijn uitsluitend naslag. Onderstaande resultaten horen bij de toenmalige proef.
 
 Deze expliciete proef gebruikt de twee versleutelde [fase 0-archieven](FASE-0.md) en de bijbehorende sleutels. De gewone tests slaan de proef over. Het lokale image postgres:17-alpine moet aanwezig zijn. Er worden geen images opgehaald. Er is geen draaiende storefront, worker of externe database nodig.
 

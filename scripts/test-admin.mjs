@@ -1,3 +1,4 @@
+import { deploy } from "./prisma-deploy.mjs"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import assert from "node:assert/strict"
@@ -27,11 +28,9 @@ try {
     "REVOKE ALL ON DATABASE " + name + " FROM PUBLIC; GRANT CONNECT ON DATABASE " + name + " TO " + role,
   )
   db = await connect(url(name, "postgres"))
-  for (const migration of ["0001_platform", "0002_suspended_callbacks", "0003_superadmin", "0004_queue"]) {
-    await db.query(readFileSync("database/platform/migrations/" + migration + "/migration.sql", "utf8"))
-  }
+  await deploy("platform", url(name, "postgres"))
   await db.query(
-    "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO platform_dev_app; REVOKE UPDATE, DELETE ON audit_logs FROM platform_dev_app; REVOKE DELETE ON tenants FROM platform_dev_app",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO platform_dev_app; REVOKE ALL ON _prisma_migrations FROM platform_dev_app; REVOKE UPDATE, DELETE ON audit_logs FROM platform_dev_app; REVOKE DELETE ON tenants FROM platform_dev_app",
   )
   const master = randomBytes(32).toString("hex")
   const email = "test@example.test",

@@ -1,5 +1,4 @@
-import { execFile } from "node:child_process"
-import { promisify } from "node:util"
+import { deploy } from "../prisma-deploy.mjs"
 import { requireSafe, withTarget } from "./provider.mjs"
 
 export async function migrate(t) {
@@ -11,25 +10,7 @@ export async function migrate(t) {
     )
     requireSafe(!row.tables || row.history)
   })
-  await promisify(execFile)(
-    process.execPath,
-    [
-      "node_modules/prisma/build/index.js",
-      "migrate",
-      "deploy",
-      "--config",
-      "database/tenant/prisma.config.ts",
-    ],
-    {
-      timeout: 120000,
-      env: {
-        PATH: process.env.PATH,
-        HOME: process.env.HOME,
-        CHECKPOINT_DISABLE: "1",
-        TENANT_DIRECT_URL: t.direct,
-      },
-    },
-  )
+  await deploy("tenant", t.direct)
   await withTarget(t, async (db) =>
     requireSafe(
       (

@@ -5,7 +5,7 @@
 Start Docker en voer in de hoofdmap van on-storify uit.
 
 ```sh
-npm run db:local:setup
+npm run db:seed
 npm run dev
 ```
 
@@ -25,7 +25,9 @@ npm run db:tenant:migrate -- --release INTERNE_UUID TWEEDE_UUID DERDE_UUID
 npm run db:tenant:migrate -- --retry TAAK_UUID
 ```
 
-De CLI controleert de Docker-context, registratie, rol en database. Bij nieuwe shops moet ook de bedrijfs-ID kloppen. De bestaande demo’s zijn gekoppeld via vaste slug en databasenaam. Er is geen vrije database-URL als invoer. De platformdatabase gebruikt een eigen Prisma-historie en migratierol. Alleen de twee lokale demo’s krijgen bij setup de gecontroleerde SQL-baseline tot en met 0010. Bestaande geïnstalleerde winkels gaan via de wachtrij.
+Voor Neon gebruik je `npm run db:tenant:migrate -- --neon WINKEL_UUID` met de [workerconfiguratie](FASE-6.md) en CONFIRM_NEON_TARGET. De opdracht controleert de branch en eigenaar en maakt geen ontbrekende database aan.
+
+Lokaal controleert de CLI de Docker-context, registratie, rol en database. Bij nieuwe shops moet ook de bedrijfs-ID kloppen. De bestaande demo’s zijn gekoppeld via vaste slug en databasenaam. Er is geen vrije database-URL als invoer. De platformdatabase gebruikt een eigen Prisma-historie en migratierol. Ook de twee lokale demo’s gebruiken de volledige Prisma-historie. Bestaande geïnstalleerde winkels gaan via de wachtrij.
 
 Elke batch loopt in volgorde, één doel tegelijk. Een fout stopt de volgende stappen in die batch. De tabel migration_runs bewaart batch, volgnummer, taak-ID, versie, checksum, status, stappen, tijdstippen en veilige melding. De CLI toont het rapport. Een PostgreSQL-sessieslot per tenant beschermt installatie, migratie en onderhoud. Bij herstel controleert de worker opnieuw de checksums in _prisma_migrations. Een geslaagde deploy wordt overgeslagen. Tijdelijke verbindingsfouten krijgen maximaal drie pogingen met 30 en 60 seconden wachttijd. Handmatig hervatten opent een nieuwe reeks pogingen.
 

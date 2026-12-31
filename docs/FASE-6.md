@@ -5,7 +5,7 @@
 Start Docker. Voer vanuit de hoofdmap van on-storify bij een nieuwe checkout eerst `npm ci` uit. Volg voor het eerste beheerdersaccount [fase 5](FASE-5.md).
 
 ```sh
-npm run db:local:setup
+npm run db:seed
 npm run dev
 ```
 

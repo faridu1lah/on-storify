@@ -72,7 +72,7 @@ export function target(c, id) {
   return { name, role, direct: direct.href, app: app.href }
 }
 
-export async function neonDatabase(c, name, first, send = fetch) {
+export async function neonDatabase(c, name, first, send = fetch, allowCreate = true) {
   const base = "https://console.neon.tech/api/v2/projects/" + c.project + "/branches/" + c.branch
   const owner = new URL(c.admin).username
   async function api(path, body) {
@@ -92,6 +92,7 @@ export async function neonDatabase(c, name, first, send = fetch) {
   const found = databases.find((d) => d.name === name)
   if (found) requireSafe(!first && found.owner_name === owner)
   else {
+    requireSafe(allowCreate)
     const { database } = await api("/databases", { database: { name, owner_name: owner } })
     requireSafe(database.name === name && database.owner_name === owner)
   }

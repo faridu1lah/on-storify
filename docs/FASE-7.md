@@ -5,7 +5,7 @@
 Gebruik de hoofdmap van on-storify. Start Docker en voer bij een nieuwe checkout eerst `npm ci` uit. Stop draaiende ontwikkelservers voordat je de lokale configuratie bijwerkt.
 
 ```sh
-npm run db:local:setup
+npm run db:seed
 npm run dev
 ```
 

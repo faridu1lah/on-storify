@@ -1,14 +1,3 @@
-# Migrations
+# Historisch SQL-archief
 
-Rules:
-
-1. Never edit an already-applied migration file.
-2. Add a new `NNNN_description.sql` file for each schema/data change.
-3. Keep files ordered by filename (`0001_`, `0002_`, ...).
-4. For every migration, also update `db/schema.sql` so fresh installs match latest state.
-
-Run:
-
-```bash
-npm run db:migrate
-```
+Bewaar deze bestanden ongewijzigd. De Prisma-baseline bevat de structuur tot en met 0008. Voer deze bestanden niet opnieuw uit. Nieuwe wijzigingen horen in database/tenant/migrations in de hoofdmap.

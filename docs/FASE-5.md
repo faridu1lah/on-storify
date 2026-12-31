@@ -5,7 +5,7 @@
 Start Docker en open een privéterminal in de hoofdmap van on-storify. Gebruik bij een nieuwe checkout eerst `npm ci`.
 
 ```sh
-npm run db:local:setup
+npm run db:seed
 npm run admin:local
 npm run dev
 ```

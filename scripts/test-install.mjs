@@ -169,6 +169,8 @@ export async function testInstall({ mail,issue,platform, admin, url, key, port, 
     }
     return Response.json({ databases: records })
   }
+  await assert.rejects(neonDatabase(fake, "test", false, send, false))
+  assert.equal(posts, 0)
   await assert.rejects(neonDatabase(fake, "test", true, send), /timeout/)
   await neonDatabase(fake, "test", false, send)
   assert.equal(posts, 1)

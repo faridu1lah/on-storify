@@ -1,11 +1,13 @@
 import { connect } from "./platform-local.mjs"
-import { local, requireSafe } from "./install/provider.mjs"
+import { local, neon, requireSafe } from "./install/provider.mjs"
 import { enqueue, resume, runBatch } from "./rollout.mjs"
 let db
 try {
-  const c = local()
-  db = await connect(c.platform)
   const args = process.argv.slice(2)
+  const remote = args[0] === "--neon"
+  if (remote) args.shift()
+  const c = remote ? neon(process.env) : local()
+  db = await connect(c.platform)
   requireSafe(
     args.length === 1 ||
       (args[0] === "--release" && args.length > 2) ||
@@ -19,7 +21,7 @@ try {
   console.table(report)
   if (report.some((r) => r.status !== "succeeded")) process.exitCode = 1
 } catch {
-  console.error("Controleer de lokale tenant-ID, doelregistratie en openstaande opdrachten.")
+  console.error("Controleer de tenant-ID, doelregistratie en openstaande opdrachten.")
   process.exitCode = 1
 } finally {
   await db?.end()

@@ -14,7 +14,7 @@
 | Onderdeel | Bevinding |
 |---|---|
 | SQL en opstarten | lib/db.ts heeft één pg-pool. 23 bestanden in app en lib importeren de databasehelper. scripts/apply-sql.mjs en migrate.mjs gebruiken DATABASE_URL of .env. migrate-images-to-db.mjs gebruikt DATABASE_URL. predev, prebuild en prestart starten db:setup met schema, migraties en seed. Geen van deze commando’s uitgevoerd. |
-| Schemawijzigingen | Controleer ook app/api/ddl/route.ts en lib/db/ddl.ts. De adminroute vereist ENABLE_DDL_API. Houd deze uitgeschakeld. |
+| Schemawijzigingen | De vroegere DDL-route is verwijderd. Gebruik Prisma Migrate. |
 | Globale toestand | lib/server-cache.ts gebruikt een procesbrede Map. Controleer met name bedrijfsgegevens, menu's, verzending en uploads. lib/revalidate-storefront.ts ververst paden zonder tenantcontext. |
 | Pagina's | Revalidatie in seconden voor / en /[slug] 300, /collections/[slug] 1800, layout, sitemap.xml en llms.txt 3600, robots 86400. API's voor bedrijf en menu gebruiken force-dynamic. Controleer werkelijke rendering per host later. |
 | Sessies en opslag | proxy.ts en lib/auth.ts gebruiken store_session. Winkelwagen, checkout, verlanglijst en cookiemelding gebruiken browseropslag. Controleer hostisolatie en toegang opnieuw in de serverlaag. |

@@ -1,7 +1,7 @@
 import { randomUUID, createHash } from "node:crypto"
 import { readFileSync, readdirSync } from "node:fs"
 import { version, checksum } from "../apps/platform/lib/release.mjs"
-import { target, requireSafe, withTarget } from "./install/provider.mjs"
+import { neonDatabase, target, requireSafe, withTarget } from "./install/provider.mjs"
 import { migrate } from "./install/migrate.mjs"
 import { localConfig } from "./platform-local.mjs"
 
@@ -15,7 +15,7 @@ export async function destination(db, c, id) {
     [id],
   )
   requireSafe(
-    c.provider === "docker" &&
+    ["docker", "neon"].includes(c.provider) &&
       r?.provider === c.provider &&
       r.project_id === c.project &&
       r.branch_id === c.branch,
@@ -24,11 +24,12 @@ export async function destination(db, c, id) {
     ["nangarwear", "tenant_a_dev"],
     ["testshop", "tenant_b_dev"],
   ]).get(r.slug)
-  if (demo === r.database_name && c.project === "on-storify-dev") {
+  if (c.provider === "docker" && demo === r.database_name && c.project === "on-storify-dev") {
     const { url } = localConfig()
     Object.assign(t, { name: demo, role: demo + "_app", direct: url(demo, "postgres"), app: url(demo) })
   }
   requireSafe(t.name === r.database_name && t.role === r.database_role)
+  if (c.provider === "neon") await neonDatabase(c, t.name, false, fetch, false)
   await withTarget(t, async (client) => {
     const { rows } = await client.query("SELECT id FROM company")
     requireSafe(rows.length === 1 && (t.name === demo || rows[0].id === id))

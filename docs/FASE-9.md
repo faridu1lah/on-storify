@@ -12,7 +12,7 @@ npm run lint
 
 De suite werkt de twee lokale demo’s bij naar schema 0010 en gebruikt tijdelijke winkels voor de isolatietests. Voor alleen de simulatie met twee winkels volstaat `npm run test -w apps/storefront -- tests/shop-delivery.test.ts`. De Mollie-SDK krijgt lokale HTTP-antwoorden. De test vangt SMTP en DNS af. Er is geen externe sleutel nodig.
 
-Voor een handmatige proef gebruik je `npm run db:local:setup` en `npm run dev`. Volg [fase 8](FASE-8.md) voor een nieuwe winkel. Kies betaling bij levering, laat SMTP uit, plaats een bestelling en bekijk de factuur in het winkelbeheer. Open als beheerder op dezelfde host en poort 3000 ook `/api/admin/orders/export`. Controleer in een andere winkel dat die bestelling ontbreekt. Gebruik fictieve e-mailadressen en houd SMTP uit tijdens deze proef. Openstaande berichten kunnen bij inschakelen alsnog vertrekken.
+Voor een handmatige proef gebruik je `npm run db:seed` en `npm run dev`. Volg [fase 8](FASE-8.md) voor een nieuwe winkel. Kies betaling bij levering, laat SMTP uit, plaats een bestelling en bekijk de factuur in het winkelbeheer. Open als beheerder op dezelfde host en poort 3000 ook `/api/admin/orders/export`. Controleer in een andere winkel dat die bestelling ontbreekt. Gebruik fictieve e-mailadressen en houd SMTP uit tijdens deze proef. Openstaande berichten kunnen bij inschakelen alsnog vertrekken.
 
 ## Betalingen
 

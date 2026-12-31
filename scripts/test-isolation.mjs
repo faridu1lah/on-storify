@@ -1,3 +1,4 @@
+import { deploy } from "./prisma-deploy.mjs"
 import {mkdtempSync,rmSync} from "node:fs"
 import {tmpdir} from "node:os"
 import {testDomains,mockVercel} from "./test-domains.mjs"
@@ -9,7 +10,6 @@ import { spawn } from "node:child_process"
 import { once } from "node:events"
 import { request } from "node:http"
 import { createServer } from "node:net"
-import { readFileSync } from "node:fs"
 import { setTimeout as sleep } from "node:timers/promises"
 import bcrypt from "bcryptjs"
 import { localConfig, connect, encrypt } from "./platform-local.mjs"
@@ -22,7 +22,6 @@ const connections = []
 const key = randomBytes(32).toString("hex")
 const password = randomBytes(16).toString("hex")
 const email = "shared@example.test"
-const sql = path => readFileSync(path,"utf8")
 const portProbe = createServer().listen(0,"127.0.0.1")
 await once(portProbe,"listening")
 const port = portProbe.address().port
@@ -76,8 +75,7 @@ async function checkShop(shop) {
 
 try {
   const platform = await temporary("platform","platform_dev_reader")
-  for (const migration of ["0001_platform","0002_suspended_callbacks","0003_superadmin","0004_queue"])
-    await platform.db.query(sql("database/platform/migrations/"+migration+"/migration.sql"))
+  await deploy("platform", url(platform.name, "postgres"))
   await platform.db.query("GRANT SELECT ON storefront_routes TO platform_dev_reader")
   const shops = []
   const user = randomUUID()
@@ -85,8 +83,9 @@ try {
   for (const [host,price,color,shipping] of [["alpha",12,"#224466",3],["beta",28,"#775533",8]]) {
     const role = host==="alpha" ? "tenant_a_dev_app":"tenant_b_dev_app"
     const {db,name,connection} = await temporary(host,role)
-    await db.query(sql("apps/storefront/db/schema.sql"))
+    await deploy("tenant", url(name, "postgres"))
     await db.query("GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO "+role)
+    await db.query("REVOKE ALL ON _prisma_migrations,schema_migrations FROM "+role)
     await db.query("INSERT INTO company(name,description,primary_color,public_url) VALUES ($1,'Demo',$2,$3)",[host,color,"http://"+host+".localhost:"+port])
     await db.query("INSERT INTO uploaded_images(id,content_type,data) VALUES ($1,'image/png',$2)",[user,Buffer.from(host)])
     await db.query("INSERT INTO products(slug,name,price,collection_slug,images,stock,description,details) VALUES('shirt','Shirt',$1,'summer','{}',10,'Local','[]')",[price])
@@ -96,7 +95,7 @@ try {
     const status = next=>platform.db.query("UPDATE tenants SET status=$1 WHERE id=$2",[next,id])
     await status("provisioning")
     await platform.db.query("INSERT INTO tenant_domains(tenant_id,hostname,type,status,is_primary,verified_at) VALUES($1,$2,'subdomain','active',true,now())",[id,host+".localhost"])
-    await platform.db.query("INSERT INTO tenant_databases(tenant_id,provider,project_id,branch_id,database_name,database_role,encrypted_connection_url,schema_version,status) VALUES($1,'docker','test','local',$2,$3,$4,'0010','active')",[id,name,role,encrypt(connection,key,id,"v1")])
+    await platform.db.query("INSERT INTO tenant_databases(tenant_id,provider,project_id,branch_id,database_name,database_role,encrypted_connection_url,schema_version,status) VALUES($1,'docker','test','local',$2,$3,$4,'0011','active')",[id,name,role,encrypt(connection,key,id,"v1")])
     await status("setup")
     shops.push({db,name,host,id,price,color,shipping,status})
   }

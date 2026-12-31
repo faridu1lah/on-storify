@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync } from "node:fs"
+import { tenantSchema } from "./tenant-schema"
+import { readFileSync } from "node:fs"
 import { PGlite } from "@electric-sql/pglite"
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto"
 import { expect, it, vi } from "vitest"
@@ -16,7 +17,7 @@ it("uses the confirmed URL after setup, domain changes and removal of environmen
     vi.stubEnv("PLATFORM_DATABASE_READ_URL", "")
     vi.stubEnv("APP_URL", "")
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "")
-    await companyDb.exec(readFileSync("db/schema.sql", "utf8").replace("CREATE EXTENSION IF NOT EXISTS pgcrypto;", ""))
+    await companyDb.exec(tenantSchema)
     await expect(getPublicAppUrl()).rejects.toThrow("shop URL")
     const settings = await getCompanySettings()
     await saveCompanySettings({ ...settings, publicUrl: undefined })
@@ -41,45 +42,14 @@ it("uses the confirmed URL after setup, domain changes and removal of environmen
   }
 })
 
-it("installs the full schema on an empty database and preserves seeded data on restart", async () => {
+it("loads demo data into the Prisma tenant schema", async () => {
   const db = new PGlite({ extensions: { pgcrypto } })
-  const apply = (path: string) => db.exec(readFileSync("db/" + path, "utf8"))
-  const columns = async () => (await db.query(`
-    SELECT table_name, column_name, udt_name, is_nullable, column_default
-    FROM information_schema.columns WHERE table_schema='public'
-    ORDER BY table_name, column_name
-  `)).rows
-  const company = async () => (await db.query("SELECT id FROM company")).rows
   try {
-    await apply("schema.sql")
-    const snapshot = await columns()
-    for (const file of readdirSync("db/migrations").filter(name => name.endsWith(".sql")).sort()) {
-      await apply("migrations/" + file)
-    }
-    expect(await columns()).toEqual(snapshot)
-    expect(await company()).toHaveLength(0)
-    await apply("seed.sql")
-    const seeded = await company()
-    expect(seeded).toHaveLength(1)
-    await apply("schema.sql")
-    expect(await company()).toEqual(seeded)
-    expect(await columns()).toEqual(snapshot)
+    await db.exec(tenantSchema)
+    expect((await db.query("SELECT id FROM company")).rows).toHaveLength(0)
+    await db.exec(readFileSync("db/seed.sql", "utf8"))
+    expect((await db.query("SELECT id FROM company")).rows).toHaveLength(1)
   } finally {
     await db.close()
   }
 }, 30000)
-
-it("upgrades an existing company without overwriting confirmed shop URLs", async () => {
-  const db = new PGlite()
-  try {
-    await db.exec("CREATE TABLE company (name text); INSERT INTO company VALUES ('Example')")
-    const sql = readFileSync("db/migrations/0008_company_public_url.sql", "utf8")
-    await db.exec(sql)
-    expect((await db.query("SELECT public_url FROM company")).rows).toEqual([{ public_url: null }])
-    await db.query("UPDATE company SET public_url = $1", ["https://shop.example"])
-    await db.exec(sql)
-    expect((await db.query("SELECT * FROM company")).rows).toEqual([{ name: "Example", public_url: "https://shop.example" }])
-  } finally {
-    await db.close()
-  }
-})

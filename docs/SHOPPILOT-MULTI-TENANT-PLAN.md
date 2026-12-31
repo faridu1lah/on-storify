@@ -1,8 +1,8 @@
 # ShopPilot — implementatieplan voor meerdere webshops
 
-**Status** · Volgende stap is fase 12A. Fases 12A–12F zijn lokaal, fase 13 is een afzonderlijke externe test en fase 14 is de productieovergang. Fase 12 lokaal voorbereid met de archieven van 30 december 2026. Geen productieomschakeling. Externe mailbezorging, Neon en Vercel staan nog open. De openstaande controles uit fase 0 en de Vercel-punten uit fase 1 blijven staan.
+**Status** · Volgende stap is fase 12B. Fases 12B–12F zijn lokaal, fase 13 is een afzonderlijke externe test en fase 14 is de productieovergang. Fase 12 lokaal voorbereid met de archieven van 30 december 2026. Geen productieomschakeling. Externe mailbezorging, Neon en Vercel staan nog open. De openstaande controles uit fase 0 en de Vercel-punten uit fase 1 blijven staan.
 
-ShopPilot moet vanuit één beheeromgeving zelfstandige webshops kunnen aanmaken en onderhouden. Nangarwear wordt de eerste bestaande webshop. Iedere winkel heeft een eigen database, domeinen, beheeromgeving, medewerkers, klanten, catalogus, bestellingen, huisstijl, content, e-mail en betaalinstellingen. Alle winkels draaien op dezelfde storefrontcode.
+ShopPilot moet vanuit één beheeromgeving zelfstandige webshops kunnen aanmaken en onderhouden. Nieuwe webshops starten met een lege database. De eerdere plannen voor winkelimport en de overstap van Nangarwear zijn bewaard als naslag en vallen buiten de huidige scope. Iedere winkel heeft een eigen database, domeinen, beheeromgeving, medewerkers, klanten, catalogus, bestellingen, huisstijl, content, e-mail en betaalinstellingen. Alle winkels draaien op dezelfde storefrontcode.
 
 Dit plan vervangt voor dit traject de uitsluiting van multi-tenancy in de [bestaande SaaS-roadmap](SHOPPILOT-SAAS-ROADMAP.md). De overige verbeterpunten uit die roadmap blijven apart bestaan. Alle domeinen met `shoppilot.nl` zijn voorbeelden.
 
@@ -114,14 +114,14 @@ package-lock.json
 - [x] Scheid de lokale configuraties en controleer de blokkade van productieverbindingen bij previewbuilds.
 - [ ] Controleer de variabelen per project en omgeving in Vercel. Sluit productiedatabases en live beheer-API's uit van previews.
 - [x] Voorzie lokale adressen `admin.localhost:3001`, `nangarwear.localhost:3000` en `testshop.localhost:3000`.
-- [x] Voorzie npm-scripts voor dev, dev:platform, dev:storefront, test, typecheck, lint en build. db:platform:setup, db:tenant:create en db:tenant:migrate volgen in fases 2, 6 en 10.
+- [x] Voorzie npm-scripts voor dev, dev:platform, dev:storefront, test, typecheck, lint en build. db:setup, db:tenant:create en db:tenant:migrate volgen in fases 2, 6 en 10.
 - [x] Controleer afzonderlijke builds en lokale starts. Vergelijk de storefront met de referentie uit fase 0.
 - [ ] Controleer beide externe preview-deployments en hun isolatie.
 
 ### Lokale PostgreSQL-server en Prisma
 
 - [x] Plan [Docker Compose met PostgreSQL](https://docs.docker.com/guides/postgresql/) met dezelfde hoofdversie als productie, een persistent volume, healthcheck via pg_isready en een configureerbare poort op 127.0.0.1. Documenteer lokale waarden in .env.example zonder echte geheimen.
-- [x] Voorzie npm-scripts db:up, db:down, db:local:setup en db:local:reset. Laat setup wachten op de healthcheck en herhaalbaar databases, beperkte rollen, migraties en testdata inrichten. Laat down het volume behouden. Beperk reset tot bevestigde lokale testdatabases.
+- [x] Voorzie npm-scripts db:up, db:down, db:seed en db:reset. Laat setup wachten op de healthcheck en herhaalbaar databases, beperkte rollen, migraties en testdata inrichten. Laat down het volume behouden. Beperk reset tot bevestigde lokale testdatabases.
 - [x] Configureer per Prisma-schema een eigen clientuitvoer, migratiemap en expliciete doelverbinding. Genereer beide clients tijdens de build zonder een database te wijzigen. Gebruik dezelfde Prisma-versie voor CLI, clients en adapter.
 - [x] Documenteer de opstartvolgorde vanaf een lege checkout. Test ook herstart met bestaand volume en een tweede setup zonder dubbele gegevens.
 
@@ -156,14 +156,15 @@ Dit zijn voorgestelde namen. Leg vast hoe de storefront uitsluitend de benodigde
 | audit_logs | Actor, actie, doel, tijdstip en resultaat |
 | platform_settings | Platformbrede standaardwaarden |
 
-- [x] Voeg het npm-script `db:platform:setup` toe en test de expliciete doelverbinding.
+- [x] Voeg het npm-script `db:setup` toe en test de expliciete doelverbinding.
 - [x] Maak platformschema, versiebeheer, indexen en relaties. Scheid persoonlijke klantgegevens en orderdata van de centrale administratie.
 - [x] Borg unieke slugs en genormaliseerde hostnames, maximaal één primair domein en één actieve databaseconfiguratie per tenant.
 - [x] Definieer tenantstatussen `pending → provisioning → setup → active`. Ondersteun ook `failed`, `suspended` en `archived` met gecontroleerd hervatten en heractiveren.
 - [x] Beperk storefronttoegang tot de minimaal vereiste velden en acties. Scheid platformbeheer, migraties en normale webshopqueries.
 - [x] Behoud per shop de bestaande tabellen voor gebruikers, bedrijf, producten, collecties, varianten, orders, winkelwagens, kortingen, integraties, afbeeldingen, pagina's, menu's, verzending en setup.
 - [x] Behoud lokale unieke sleutels voor onder meer e-mail, slug, kortingscode en ordernummer. Voeg geen algemene tenant_id toe aan alle webshoptabellen.
-- [x] Maak vóór de eerste Prisma-installatie in fase 6 een gecontroleerde [basismigratie](https://www.prisma.io/docs/orm/prisma-migrate/workflows/baselining) voor het bestaande winkelschema. Test op een lege database en een herstelde kopie. Markeer de baseline op bestaande databases pas na schemavergelijking als toegepast via `prisma migrate resolve --applied`. Bewaar de oude SQL-historie.
+- [x] Maak vóór de eerste Prisma-installatie in fase 6 een gecontroleerde [basismigratie](https://www.prisma.io/docs/orm/prisma-migrate/workflows/baselining) voor het bestaande winkelschema. Test op een lege database en een herstelde kopie. Bewaar de oude SQL-historie.
+- [x] Gebruik lokaal en voor Neon uitsluitend Prisma Migrate voor schemawijzigingen. Controleer lokaal de installatie, het herstel en de ongewijzigde migratiehistorie.
 - [x] Registreer twee aparte testshops met verschillende gegevens en overlappende slugs en e-mailadressen.
 
 **Afgerond wanneer** beide testshops onafhankelijk geregistreerd zijn en dubbele domeinclaims en ongeldige statusovergangen worden afgewezen.
@@ -377,7 +378,7 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 
 **Afgerond wanneer** de lokale vergelijking en terugvalproef zijn vastgelegd. De productiehandelingen zijn verplaatst naar fase 14.
 
-## Fase 12A — Bestaande webshops importeren
+## Fase 12A — Bestaande webshops importeren (buiten scope)
 
 **Doel** · Oefen de volledige import met twee lokale winkels. Gebruik de [proef uit fase 12](FASE-12.md) als referentie. De bron blijft alleen-lezen.
 
@@ -502,7 +503,7 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 
 ## Fase 13 — Afzonderlijke externe testomgeving
 
-**Startvoorwaarde** · Fases 12A–12F zijn afgerond en de externe testomgeving, kosten en testdomeinen zijn goedgekeurd. Gebruik geen productiedata of productiesleutels. De oorspronkelijke providercontroles blijven af te vinken in fases 0, 1, 6, 7 en 11. Leg daar ook het bewijs vast.
+**Startvoorwaarde** · Fases 12B–12F zijn afgerond en de externe testomgeving, kosten en testdomeinen zijn goedgekeurd. Gebruik geen productiedata of productiesleutels. De oorspronkelijke providercontroles blijven af te vinken in fases 0, 1, 6, 7 en 11. Leg daar ook het bewijs vast.
 
 ### Infrastructuur en isolatie
 
@@ -520,7 +521,7 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 - [ ] Verifieer externe platformmail en shopmail bij gecontroleerde testontvangers. Controleer afzenders, domeinauthenticatie, links, bijlagen, bezorgfouten en opnieuw versturen.
 - [ ] Voer Mollie-testbetalingen uit met aparte testsleutels. Controleer de opnieuw bij Mollie opgehaalde betaalgegevens volgens fase 9, beide callbackroutes, domeinwissel en blokkering.
 - [ ] Herhaal de kritieke Playwright-scenario’s en de isolatie- en belastingtests uit fase 11 en 12E. Vergelijk met de lokale resultaten en bevestig dat een nieuwe winkel geen deployment vereist.
-- [ ] Test de import van een bestaande fictieve winkel met afwijkende databasenaam, bestaande beheerders en open orders. Vergelijk de gegevens en oefen terugval.
+- Buiten scope · Test de import van een bestaande fictieve winkel met afwijkende databasenaam, bestaande beheerders en open orders. Vergelijk de gegevens en oefen terugval.
 
 ### Herstel en besluit
 
@@ -531,7 +532,7 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 
 **Afgerond wanneer** de externe keten aantoonbaar werkt, de hersteldoelen zijn gehaald en alle blokkerende bevindingen zijn opgelost. Dit geeft nog geen toestemming voor livegang.
 
-## Fase 14 — Gecontroleerde productieovergang Nangarwear
+## Fase 14 — Gecontroleerde productieovergang Nangarwear (historisch scenario, buiten scope)
 
 **Startvoorwaarde** · Fase 13 is aantoonbaar afgerond. Gebruik het [draaiboek](FASE-12.md) en de geaccepteerde revisie. De oorspronkelijke open productiestappen van fase 12 staan hieronder. Stop bij ontbrekende goedkeuring, onverklaarde verschillen of een onbewezen terugvalroute.
 
@@ -572,7 +573,7 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 
 ## Afbakening na V1
 
-Fases 0–14, inclusief 12A t/m 12F, vormen V1. Onderstaande uitbreidingen vallen buiten de raming en blokkeren de eerste oplevering niet.
+De winkelimport en de overstap van Nangarwear vallen buiten V1. Onderstaande uitbreidingen vallen buiten de raming en blokkeren de eerste oplevering niet.
 
 ### V2 — Commercieel platform
 

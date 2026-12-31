@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { tenantSchema } from "./tenant-schema"
 import { PGlite } from "@electric-sql/pglite"
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest"
 import { restartMolliePaymentForUserOrder, syncMolliePaymentForOrder, markOrderPaymentRetryRequired } from "@/lib/services/orders.service"
@@ -41,7 +41,7 @@ vi.mock("@/lib/services/payments/mollie.service", () => ({
 }))
 
 beforeAll(async () => {
-  await db.exec(readFileSync("db/schema.sql", "utf8").replace("CREATE EXTENSION IF NOT EXISTS pgcrypto;", ""))
+  await db.exec(tenantSchema)
   await db.exec(`
     INSERT INTO users(id,email,password_hash,name) VALUES ('${user}','test@example.org','x','Test');
     INSERT INTO products(slug,name,price,collection_slug,images,stock,description,details)
