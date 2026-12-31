@@ -54,9 +54,22 @@ async function reserve(db, c, t, s) {
   return true
 }
 
-export async function install(c, id, { retry = false, after = () => {}, delay = 1500 } = {}) {
+export const coolingDown = `s.status='failed'
+  AND s.finished_at + CASE WHEN s.attempts=1 THEN interval '15 seconds' ELSE interval '60 seconds' END > now()`
+
+export async function install(
+  c,
+  id,
+  { scheduled = false, retry = false, after = () => {}, delay = 1500 } = {},
+) {
   const t = target(c, id)
   const db = await connect(c.platform)
+  // An idle lock connection can disappear during Prisma or an external request.
+  // Stop before the next step so another worker can resume from the database.
+  let lost = false
+  db.on("error", () => {
+    lost = true
+  })
   const query = (sql, args) => db.query(sql, args)
   const audit = (result) =>
     query("INSERT INTO audit_logs(tenant_id,action,target,result) VALUES($1,'Installatie',$2,$3)", [
@@ -67,11 +80,22 @@ export async function install(c, id, { retry = false, after = () => {}, delay = 
   try {
     if (!(await query("SELECT pg_try_advisory_lock(hashtextextended($1,6)) AS locked", [id])).rows[0].locked)
       return "busy"
+    if (
+      scheduled &&
+      (
+        await query(
+          `SELECT FROM provisioning_steps s JOIN provisioning_jobs j ON j.id=s.job_id
+       WHERE j.tenant_id=$1 AND j.status='running' AND ${coolingDown}`,
+          [id],
+        )
+      ).rowCount
+    )
+      return "deferred"
     let s
     await transaction(db, async () => {
       const rows = (
         await query(
-          "SELECT t.*,j.id AS job,j.request_key,j.status AS state,j.sample_products FROM tenants t JOIN provisioning_jobs j ON j.tenant_id=t.id WHERE t.id=$1 AND j.status!='cancelled' FOR UPDATE OF t,j",
+          "SELECT t.*,j.id AS job,j.request_key,j.status AS state,j.sample_products,j.send_invitation FROM tenants t JOIN provisioning_jobs j ON j.tenant_id=t.id WHERE t.id=$1 AND j.status!='cancelled' FOR UPDATE OF t,j",
           [id],
         )
       ).rows
@@ -156,6 +180,7 @@ export async function install(c, id, { retry = false, after = () => {}, delay = 
       ],
     ]
     for (const [step, work] of steps) {
+      requireSafe(!lost)
       const params = [s.job, step]
       const done = (
         await query(
@@ -165,8 +190,8 @@ export async function install(c, id, { retry = false, after = () => {}, delay = 
       ).rowCount
       if (done) continue
       for (let attempt = 1; attempt <= 3; attempt++) {
-        await query(
-          "INSERT INTO provisioning_steps(job_id,step,status,started_at,attempts) VALUES($1,$2,'running',now(),1) ON CONFLICT(job_id,step) DO UPDATE SET status='running',attempts=provisioning_steps.attempts+1,started_at=now(),finished_at=null,safe_error=null",
+        const recorded = await query(
+          "INSERT INTO provisioning_steps(job_id,step,status,started_at,attempts) VALUES($1,$2,'running',now(),1) ON CONFLICT(job_id,step) DO UPDATE SET status='running',attempts=provisioning_steps.attempts+1,started_at=now(),finished_at=null,safe_error=null RETURNING attempts",
           params,
         )
         try {
@@ -178,6 +203,8 @@ export async function install(c, id, { retry = false, after = () => {}, delay = 
           )
           break
         } catch (error) {
+          const exhausted =
+            step === "Aanvraag" || (scheduled ? recorded.rows[0].attempts >= 3 : attempt === 3)
           const message =
             step === "Bereikbaarheid"
               ? "Controleer de storefront en het subdomein."
@@ -187,7 +214,7 @@ export async function install(c, id, { retry = false, after = () => {}, delay = 
               "UPDATE provisioning_steps SET status='failed',finished_at=now(),safe_error=$3 WHERE job_id=$1 AND step=$2",
               [...params, message],
             )
-            if (attempt === 3 || step === "Aanvraag") {
+            if (exhausted) {
               await query(
                 "UPDATE provisioning_jobs SET status='failed',finished_at=now(),safe_error=$2 WHERE id=$1",
                 [s.job, message],
@@ -201,13 +228,20 @@ export async function install(c, id, { retry = false, after = () => {}, delay = 
               await audit(message)
             }
           })
-          if (attempt === 3 || step === "Aanvraag") throw new Error(message, { cause: error })
+          if (exhausted) throw new Error(message, { cause: error })
+          if (scheduled) return "deferred"
           await wait(attempt * delay)
         }
       }
     }
     await transaction(db, async () => {
       await query("UPDATE provisioning_jobs SET status='succeeded',finished_at=now() WHERE id=$1", [s.job])
+      if (scheduled && s.send_invitation) {
+        await query(
+          "INSERT INTO provisioning_steps(job_id,step,status) VALUES($1,'Uitnodiging','pending') ON CONFLICT DO NOTHING",
+          [s.job],
+        )
+      }
       await audit("Geslaagd")
     })
     return "succeeded"

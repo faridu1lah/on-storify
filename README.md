@@ -1,5 +1,7 @@
 # On-Storify
 
+[Van installatie tot eerste webshop op Neon en Vercel](docs/OPZET.md)
+
 Zie [lokale installatie](docs/FASE-1.md), [lokale databasetests](docs/FASE-2.md), [winkelverbindingen](docs/FASE-3.md) en [lokale isolatietests](docs/FASE-4.md). Zie [superadmin en tenantbeheer](docs/FASE-5.md), [automatische winkelinstallatie](docs/FASE-6.md), [domeinbeheer](docs/FASE-7.md), [uitnodigingen en onboarding](docs/FASE-8.md), [betalingen, mail en bestanden](docs/FASE-9.md), [migraties en achtergrondtaken](docs/FASE-10.md), [acceptatie en herstel](docs/FASE-11.md), [lokale overstapproef](docs/FASE-12.md) en het [implementatieplan](docs/SHOPPILOT-MULTI-TENANT-PLAN.md).
 
 Zie [Neon-platformdatabase inrichten](docs/NEON-PLATFORM.md) voor de externe testomgeving.
