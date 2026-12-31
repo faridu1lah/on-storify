@@ -11,12 +11,16 @@
     "predev": "npm run generate:platform --prefix ../.."
   },
   "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "@types/nodemailer": "^8.0.2",
     "bcryptjs": "^3.0.3",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
     "nodemailer": "^11.4.1",
     "otpauth": "^9.6.0",
+    "pg": "8.23.1",
+    "prisma": "7.10.1",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -24,6 +28,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",
