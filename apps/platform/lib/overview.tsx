@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Store, CircleCheck, Globe, CircleAlert } from "lucide-react"
+import { ArrowUpRight, Search, Store, CircleCheck, Globe, CircleAlert } from "lucide-react"
 import { db } from "./db"
 import { statuses, type Status, version } from "./shops"
 import { Actions, Add, Badge, Header, Panel, Table } from "./ui"
@@ -8,6 +8,23 @@ const openDomains = {
   status: { notIn: ["active", "disabled"] as ("active" | "disabled")[] },
   tenants: { status: { not: "archived" as const } },
 }
+function Metrics({ cards }: { cards: readonly (readonly [string, number, typeof Store, string, string])[] }) {
+  return (
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {cards.map(([label, value, Icon, href, tone]) => (
+          <Link className="panel group flex flex-col p-4 transition hover:shadow-md sm:p-5" key={label} href={href}>
+            <div className="mb-5 flex items-center justify-between">
+              <span className={`grid size-9 place-items-center rounded-full ${tone}`}><Icon size={18} /></span>
+              <ArrowUpRight size={16} className="text-zinc-400 group-hover:text-zinc-950" />
+            </div>
+            <span className="text-zinc-500">{label}</span>
+            <b className="mt-auto text-3xl font-semibold tracking-tight tabular-nums">{value}</b>
+          </Link>
+        ))}
+      </div>
+  )
+}
+
 export async function Dashboard() {
   const client = db()
   const [counts, domains, failed, updates] = await Promise.all([
@@ -21,34 +38,26 @@ export async function Dashboard() {
   const total = counts.reduce((sum, c) => sum + c._count, 0)
   const count = (key: string) => counts.find((c) => c.status === key)?._count ?? 0
   const cards = [
-    ["Webshops", total, Store, "/webshops"],
-    ["Actief", count("active"), CircleCheck, "/webshops?status=active"],
-    ["Domeincontroles", domains, Globe, "/verificaties"],
-    ["Mislukte installaties", failed, CircleAlert, "/taken"],
+    ["Webshops", total, Store, "/webshops", "bg-violet-50 text-violet-700"],
+    ["Actief", count("active"), CircleCheck, "/webshops?status=active", "bg-emerald-50 text-emerald-700"],
+    ["Domeincontroles", domains, Globe, "/verificaties", "bg-sky-50 text-sky-700"],
+    ["Mislukte installaties", failed, CircleAlert, "/taken", "bg-rose-50 text-rose-700"],
   ] as const
   return (
     <>
-      <Header title="Dashboard">
+      <Header title="Dashboard" description="Webshops, domeinen en recente platformactiviteit.">
         <Add />
       </Header>
-      <div className="cards">
-        {cards.map(([label, value, Icon, href]) => (
-          <Link className="panel metric" key={label} href={href}>
-            <span>
-              <Icon size={18} />
-              {label}
-            </span>
-            <b>{value}</b>
-          </Link>
-        ))}
-      </div>
-      <div className="columns">
+      <Metrics cards={cards} />
+      <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Webshops per status" href="/webshops">
-          <div className="bars">
+          <div className="grid gap-3 p-5">
             {Object.entries(statuses).map(([key, label]) => (
-              <Link key={key} href={"/webshops?status=" + key}>
+              <Link className="grid grid-cols-[7rem_1fr_2rem] items-center gap-3" key={key} href={"/webshops?status=" + key}>
                 {label}
-                <meter min="0" max={total || 1} value={count(key)} aria-label={label} />
+                <span className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
+                  <span className="block h-full rounded-full bg-violet-400" style={{ width: (100 * count(key)) / (total || 1) + "%" }} />
+                </span>
                 <strong>{count(key)}</strong>
               </Link>
             ))}
@@ -92,7 +101,11 @@ export async function Shops({ filters }: { filters: Record<string, string> }) {
         }
       : {}),
   }
-  const total = await db().tenants.count({ where })
+  const [total, counts] = await Promise.all([
+    db().tenants.count({ where }),
+    db().tenants.groupBy({ by: ["status"], _count: true }),
+  ])
+  const count = (status: Status) => counts.find((row) => row.status === status)?._count ?? 0
   const pages = Math.max(1, Math.ceil(total / 10))
   const page = Math.min(pages, Math.max(1, parseInt(filters.page) || 1))
   const shops = await db().tenants.findMany({
@@ -122,12 +135,25 @@ export async function Shops({ filters }: { filters: Record<string, string> }) {
     "/webshops?" + new URLSearchParams({ q, status: status ?? "", sort: sort ?? "", page: String(n) })
   return (
     <>
-      <Header title="Webshops">
+      <Header title="Webshops" description="Beheer winkels, domeinen en installatiestatus.">
         <Add />
       </Header>
+      <Metrics cards={[
+        ["Alle webshops", counts.reduce((sum, row) => sum + row._count, 0), Store, "/webshops", "bg-violet-50 text-violet-700"],
+        ["Actief", count("active"), CircleCheck, "/webshops?status=active", "bg-emerald-50 text-emerald-700"],
+        ["Inrichting", count("setup"), Globe, "/webshops?status=setup", "bg-sky-50 text-sky-700"],
+        ["Geblokkeerd", count("suspended"), CircleAlert, "/webshops?status=suspended", "bg-rose-50 text-rose-700"],
+      ]} />
       <section className="panel">
-        <form className="filters">
-          <input name="q" aria-label="Zoeken" placeholder="Naam, e-mail of domein" defaultValue={q} />
+        <form className="flex flex-wrap items-center gap-3 px-5 pt-5 pb-2 sm:[&_select]:w-auto">
+          <div className="w-full sm:mr-4 sm:w-auto">
+            <h2>Webshops</h2>
+            <small>{shops.length} van {total} getoond</small>
+          </div>
+          <div className="relative min-w-44 flex-1">
+            <Search size={16} className="absolute top-3 left-3 text-zinc-500" />
+            <input className="rounded-full pl-9" name="q" aria-label="Zoeken" placeholder="Naam, e-mail of domein" defaultValue={q} />
+          </div>
           <select name="status" aria-label="Status" defaultValue={status}>
             <option value="">Alle statussen</option>
             {Object.entries(statuses).map(([k, v]) => (
@@ -149,9 +175,9 @@ export async function Shops({ filters }: { filters: Record<string, string> }) {
           cols={["Webshop", "Domein", "Schema", "Status", "Details"]}
           empty="Geen webshops gevonden"
           rows={shops.map((s) => [
-            <Link key="shop" href={"/webshops/" + s.id}>
-              {s.name}
-              <small>{s.owner_email}</small>
+            <Link className="flex items-center gap-3" key="shop" href={"/webshops/" + s.id}>
+              <span className="grid size-8 place-items-center rounded-full bg-violet-50 text-violet-700">{s.name.slice(0, 1).toUpperCase()}</span>
+              <span>{s.name}<small>{s.owner_email}</small></span>
             </Link>,
             s.tenant_domains[0]?.hostname ?? "—",
             s.tenant_databases[0]?.schema_version ?? "—",

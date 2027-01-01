@@ -184,13 +184,15 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
     return (
       <>
         <Panel title="Onderhoudsworker">
-          {!heartbeat ? (
-            <p>Wacht op de eerste onderhoudsronde.</p>
-          ) : (
-            <p>Laatste voltooide ronde · {date(heartbeat)}</p>
-          )}
-          {stalled && <p role="alert">Al vijf minuten geen voltooide ronde. Controleer de workerlogs.</p>}
-          {behind > 0 && <p role="alert">Meer dan tien minuten achterstand bij {behind} onderhoudstaken.</p>}
+          <div className="px-5 pt-1 pb-5">
+            {!heartbeat ? (
+              <p>Wacht op de eerste onderhoudsronde.</p>
+            ) : (
+              <p>Laatste voltooide ronde · {date(heartbeat)}</p>
+            )}
+            {stalled && <p role="alert">Al vijf minuten geen voltooide ronde. Controleer de workerlogs.</p>}
+            {behind > 0 && <p role="alert">Meer dan tien minuten achterstand bij {behind} onderhoudstaken.</p>}
+          </div>
         </Panel>
         {!id && (
           <Panel title="Installaties">

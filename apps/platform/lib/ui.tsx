@@ -2,6 +2,8 @@ import Link from "next/link"
 import type { ReactNode } from "react"
 import {
   Layers,
+  Search,
+  ChevronRight,
   LayoutDashboard,
   Store,
   Mail,
@@ -49,50 +51,78 @@ const groups = [
     ],
   ],
 ] as const
-export function Brand() {
+function Logo() {
   return (
-    <div className="brand">
-      <Layers size={26} /> On-Storify
-    </div>
+    <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-violet-500 shadow-xs">
+      <Layers size={23} />
+    </span>
   )
 }
-export function Sidebar({ page, email }: { page: string; email: string }) {
+
+export function Brand() {
+  return <div className="mb-6 flex items-center justify-center gap-3 text-lg font-semibold"><Logo /> On-Storify</div>
+}
+
+export function Sidebar({ page }: { page: string }) {
   return (
-    <aside>
-      <Brand />
-      <nav>
+    <aside className="mb-4 flex items-center gap-3 lg:sticky lg:top-4 lg:mb-0 lg:h-[calc(100dvh-2rem)] lg:flex-col lg:gap-4 lg:overflow-y-auto">
+      <Link href="/" aria-label="On-Storify"><Logo /></Link>
+      <nav aria-label="Platform" className="flex min-w-0 gap-1 overflow-auto rounded-full bg-white p-1.5 shadow-xs lg:flex-none lg:flex-col">
         {groups.map(([group, items]) => (
-          <div key={group}>
-            <small>{group}</small>
+          <div key={group} className="flex gap-0.5 lg:flex-col">
             {items.map(([path, name, Icon]) => (
-              <Link aria-current={page === path ? "page" : undefined} key={path} href={"/" + path}>
-                <Icon size={17} />
-                {name}
+              <Link
+                aria-current={page === path ? "page" : undefined}
+                title={name}
+                key={path}
+                href={"/" + path}
+                className="flex h-10 items-center justify-center gap-2 rounded-full px-3 text-zinc-500 transition hover:bg-zinc-100 aria-current:bg-zinc-950 aria-current:text-white lg:size-10 lg:p-0"
+              >
+                <Icon size={18} />
+                <span className="whitespace-nowrap lg:sr-only">{name}</span>
               </Link>
             ))}
           </div>
         ))}
       </nav>
-      <div className="identity">
-        <div>
-          <strong>Superadmin</strong>
-          <small>{email}</small>
-        </div>
-        <form method="post" action="/manage">
-          <button className="icon" title="Uitloggen" aria-label="Uitloggen" name="action" value="logout">
-            <LogOut size={18} />
-          </button>
-        </form>
-      </div>
+      <form className="lg:mt-auto" method="post" action="/manage">
+        <button className="size-11 bg-white p-0 text-zinc-700 shadow-xs hover:bg-zinc-200" title="Uitloggen" aria-label="Uitloggen" name="action" value="logout">
+          <LogOut size={18} />
+        </button>
+      </form>
     </aside>
   )
 }
-export function Header({ title, children }: { title: string; children?: ReactNode }) {
+
+export function Toolbar({ page, email }: { page: string; email: string }) {
+  const current = groups.flatMap(([, items]) => [...items]).find(([path]) => path === page)
   return (
-    <header>
+    <div className="sticky top-0 z-20 -my-3 flex flex-wrap items-center gap-3 bg-zinc-100 py-3">
+      <div className="mr-auto flex items-center gap-2 text-zinc-500">
+        <Link href="/" className="font-medium text-zinc-900">On-Storify</Link>
+        <ChevronRight size={14} /> {current?.[1]}
+      </div>
+      <form action="/webshops" role="search" className="relative order-last w-full sm:order-none sm:w-64 xl:w-80">
+        <Search className="absolute top-3 left-4 text-zinc-500" size={16} />
+        <input type="search" name="q" aria-label="Webshops zoeken" placeholder="Webshops zoeken…" className="h-10 rounded-full border-transparent pl-10" />
+      </form>
+      <div title={email} className="flex items-center gap-2 rounded-full bg-white p-1 sm:pr-4">
+        <span className="grid size-8 place-items-center rounded-full bg-violet-100 font-semibold text-violet-800">{email[0].toUpperCase()}</span>
+        <div className="hidden sm:block">
+          <strong className="block max-w-40 truncate text-xs">{email}</strong>
+          <small>Superadmin</small>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function Header({ title, children, description }: { title: string; children?: ReactNode; description?: string }) {
+  return (
+    <header className="my-2 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <span className="eyebrow">Platformbeheer</span>
         <h1>{title}</h1>
+        {description && <p className="mt-1 text-zinc-500">{description}</p>}
       </div>
       {children}
     </header>
@@ -138,26 +168,26 @@ export function Table({
   empty?: string
 }) {
   return (
-    <div className="scroll">
-      <table>
+    <div className="overflow-x-auto rounded-2xl bg-white px-4 pb-2 pt-3">
+      <table className="w-full text-left whitespace-nowrap text-zinc-600">
         <thead>
           <tr>
             {cols.map((c) => (
-              <th key={c}>{c}</th>
+              <th className="bg-zinc-50 px-4 py-3 text-xs font-medium text-zinc-900 first:rounded-l-xl last:rounded-r-xl" key={c}>{c}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={i}>
+            <tr className="border-b border-zinc-100 last:border-0 hover:bg-zinc-50" key={i}>
               {row.map((v, j) => (
-                <td key={j}>{v}</td>
+                <td className="px-4 py-4 first:font-medium first:text-zinc-900" key={j}>{v}</td>
               ))}
             </tr>
           ))}
           {!rows.length && (
             <tr>
-              <td className="empty" colSpan={cols.length}>
+              <td className="py-12 text-center text-zinc-500" colSpan={cols.length}>
                 {empty}
               </td>
             </tr>
@@ -170,7 +200,7 @@ export function Table({
 export function Panel({ title, children, href }: { title: string; children: ReactNode; href?: string }) {
   return (
     <section className="panel">
-      <div className="panelTitle">
+      <div className="flex items-center justify-between gap-3 px-5 pt-5 [&_a]:text-xs [&_a]:text-zinc-500">
         <h2>{title}</h2>
         {href && <Link href={href}>Bekijk alles →</Link>}
       </div>
