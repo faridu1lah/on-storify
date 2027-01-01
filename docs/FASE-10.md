@@ -35,10 +35,7 @@ Bij een onvoltooide SQL-migratie controleer je de daadwerkelijke wijzigingen en 
 
 ## Planning
 
-- Installaties en uitnodigingen starten vanuit de aanvraag. De onderhoudswachtrij pakt gemiste uitnodigingen op.
-- Open DNS- en certificaatcontroles lopen elke vijf minuten via de lokale domeinsimulatie. Elke vijftien minuten worden verbinding, historie en leesrechten gecontroleerd.
-- Dagelijks worden verlopen ongebruikte uitnodigingen ingetrokken. Sinds [fase 11](FASE-11.md) maakt de lokale worker afzonderlijke versleutelde archieven en controleert ze via een tijdelijk herstel. Deze controle zegt niets over de beschikbaarheid van een bewaarde externe back-up.
-- PostgreSQL bewaart periodieke opdrachten per tijdvak. De worker moet draaien om ze uit te voeren. Voor de volgende release blijven platform- en tenantmigraties apart.
+De [worker uit fase 12B](FASE-12B.md) plant installatie, uitnodigingen, DNS en SSL, winkelmail, gezondheid, opruiming, migraties en lokale back-upcontroles. Gebruik één worker. De winkelmailtimer in de storefront is verwijderd.
 
 ## Wijzigingen ontwerpen en testen
 

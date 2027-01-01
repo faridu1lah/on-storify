@@ -1,6 +1,8 @@
-# ShopPilot — implementatieplan voor meerdere webshops
+# On-Storify — implementatieplan voor meerdere webshops
 
-**Status** · Volgende stap is fase 12B. Fases 12B–12F zijn lokaal, fase 13 is een afzonderlijke externe test en fase 14 is de productieovergang. Fase 12 lokaal voorbereid met de archieven van 30 december 2026. Geen productieomschakeling. Externe mailbezorging, Neon en Vercel staan nog open. De openstaande controles uit fase 0 en de Vercel-punten uit fase 1 blijven staan.
+**Stand 1 januari 2027 · Codex** — Twee nieuwe winkels zijn actief. De eerste is via de CLI ingericht, de tweede automatisch met Railway. De uitbreiding van de worker is lokaal getest. De resterende controles staan in fase 12B. De externe resultaten tellen mee voor fase 13. De volledige acceptatie en herstelproef staan nog open. Import en de overstap van Nangarwear vallen buiten scope.
+
+**Controle** · [Opzet en uitvoering](OPZET.md) · [Neon en Railway](FASE-6.md#externe-controle) · [Onboarding](FASE-8.md). De controle combineert de Railway-logs, de bevestiging van de gebruiker en alleen-lezen controles op beide Neon-databases. De twee workertests zijn opnieuw geslaagd. De eerdere lokale suite omvatte 53 tests, beide builds, typecheck en lint.
 
 ShopPilot moet vanuit één beheeromgeving zelfstandige webshops kunnen aanmaken en onderhouden. Nieuwe webshops starten met een lege database. De eerdere plannen voor winkelimport en de overstap van Nangarwear zijn bewaard als naslag en vallen buiten de huidige scope. Iedere winkel heeft een eigen database, domeinen, beheeromgeving, medewerkers, klanten, catalogus, bestellingen, huisstijl, content, e-mail en betaalinstellingen. Alle winkels draaien op dezelfde storefrontcode.
 
@@ -8,7 +10,7 @@ Dit plan vervangt voor dit traject de uitsluiting van multi-tenancy in de [besta
 
 ## Gebruik en planning
 
-Werk van boven naar beneden. Vink een taak pas af na uitvoering en controle. Noteer bij elke fase de datum, verantwoordelijke en een link naar het testresultaat of de wijziging. Ga verder zodra het afrondingscriterium is gehaald. Gebruik fictieve gegevens voor ontwikkeling, CI en externe tests. Houd de bestaande archieven uitsluitend binnen de expliciete, afgeschermde lokale herstelproef. Laat externe punten uit eerdere fases open tot fase 13 en productiestappen tot fase 14.
+Werk van boven naar beneden. Vink een taak pas af na uitvoering en controle. Noteer bij elke fase de datum, verantwoordelijke en een link naar het testresultaat of de wijziging. Ga verder zodra het afrondingscriterium is gehaald. Gebruik fictieve gegevens voor ontwikkeling, CI en externe tests. Houd de bestaande archieven uitsluitend binnen de expliciete, afgeschermde lokale herstelproef. Vink externe controles af zodra het resultaat is bevestigd. Houd aanvullende acceptatiecriteria afzonderlijk open.
 
 | Fase | Resultaat | Werkdagen |
 |---|---|---:|
@@ -25,14 +27,14 @@ Werk van boven naar beneden. Vink een taak pas af na uitvoering en controle. Not
 | 10 | Migraties en achtergrondtaken | 3–5 |
 | 11 | Isolatietests, beveiliging en herstel | 5–8 |
 | 12 | Afgeschermde proef met de bestaande winkel | Uitgevoerd |
-| 12A | Bestaande webshops importeren | Te ramen |
+| 12A | Bestaande webshops importeren | Buiten scope |
 | 12B | Achtergrondtaken en configuratie per omgeving | Te ramen |
 | 12C | Lokale e-mail en betaalstromen | Te ramen |
 | 12D | Superadmin, monitoring en herstel | Te ramen |
 | 12E | Beveiliging, belasting en browseracceptatie | Te ramen |
 | 12F | Git, reproduceerbare installatie en CI | Te ramen |
 | 13 | Afzonderlijke externe testomgeving | Te ramen |
-| 14 | Gecontroleerde productieovergang Nangarwear | Te ramen |
+| 14 | Gecontroleerde productieovergang Nangarwear | Buiten scope |
 
 De oorspronkelijke raming van 35–56 werkdagen gold voor het eerdere plan, inclusief 1–2 dagen voor de productieovergang. Herijk de resterende planning per nieuwe fase en noteer externe wachttijd apart.
 
@@ -110,7 +112,8 @@ package-lock.json
 - [x] Maak `apps/platform` aan. Geef beide apps eigen configuratie, dependencies, proxy en buildcommando's. Deel alleen daadwerkelijk gedeelde code.
 - [x] Pas imports, TypeScript-paden, styles, assets, vertalingen, scripts en tests aan. Behoud de migratiehistorie.
 - [x] Ontkoppel automatische databasewijzigingen via `predev`, `prebuild` en `prestart` van gewone builds en starts. Maak database-installatie expliciet.
-- [ ] Configureer [twee Vercel-projecten in dezelfde repository](https://vercel.com/docs/monorepos) met de juiste root directories en detectie van gedeelde wijzigingen.
+- [x] Richt aparte Vercel-projecten in voor het platform en de storefront in dezelfde repository. Controleer de superadminlogin en de winkellogin.
+- [ ] Controleer in [Vercel](https://vercel.com/docs/monorepos) de exacte root directories en bewijs dat wijzigingen in gedeelde bestanden beide builds starten.
 - [x] Scheid de lokale configuraties en controleer de blokkade van productieverbindingen bij previewbuilds.
 - [ ] Controleer de variabelen per project en omgeving in Vercel. Sluit productiedatabases en live beheer-API's uit van previews.
 - [x] Voorzie lokale adressen `admin.localhost:3001`, `nangarwear.localhost:3000` en `testshop.localhost:3000`.
@@ -227,7 +230,7 @@ Verzoekpad: hostname → geverifieerd domein → tenantstatus → verzoekgebonde
 
 [Installatie, herstel en testresultaten](FASE-6.md) · 30 december 2026 · Codex
 
-De Docker-installatie en de Neon-simulatie zijn geslaagd. De twee open punten vereisen een aparte Neon-testomgeving.
+De installatie werkt lokaal en op Neon. Zie de [externe controle](FASE-6.md#externe-controle) voor het herstel en de automatische installatie.
 
 Gebruik de [Neon API voor databases](https://neon.com/docs/reference/api/branches/create-project-branch-database). Controleer de [rechten van Neon-rollen](https://neon.com/docs/reference/compatibility) en maak beperkte applicatierollen expliciet via SQL. Splits providerbeheer, installatie, migraties en gezondheidscontroles in afzonderlijke services.
 
@@ -236,9 +239,9 @@ Gebruik de [Neon API voor databases](https://neon.com/docs/reference/api/branche
 - [x] Voeg het npm-script `db:tenant:create` toe en test de expliciete doelverbinding.
 - [x] Valideer de aanvraag opnieuw op de server. Registreer tenant, subdomein en unieke installatieopdracht atomair.
 - [x] Start een duurzame taak met status `provisioning`. Toon per stap voortgang, tijdstip en veilige foutmelding in de superadmin.
-- [ ] Maak via Neon een database met een stabiele interne naam op basis van de tenant-ID. Controleer bestaande resources bij een herhaling.
+- [x] Maak via Neon een database met een stabiele interne naam op basis van de tenant-ID. Controleer bestaande resources bij een herhaling.
 - [x] Maak de beperkte databasegebruiker aan, stel rechten in, versleutel de verbinding en test de isolatie.
-- [ ] Laat de lokale beheerlaag via PostgreSQL een testdatabase en rollen aanmaken zonder Neon-aanroepen. Test dezelfde installatieflow lokaal en op een aparte Neon-testomgeving.
+- [x] Laat de lokale beheerlaag via PostgreSQL een testdatabase en rollen aanmaken zonder Neon-aanroepen. Test dezelfde installatieflow lokaal en op een aparte Neon-testomgeving.
 - [x] Vervang voor nieuwe databases de schemastappen van `scripts/apply-sql.mjs` en `scripts/migrate.mjs` door `prisma migrate deploy` met expliciete configuratie en directe verbinding naar de geselecteerde database. Voer de seed afzonderlijk uit. Houd per database één migratiesysteem actief.
 - [x] Installeer neutrale standaardgegevens, menu's, pagina's, bedrijfsnaam, taal en valuta. Voeg uitsluitend op verzoek voorbeeldproducten toe. Kopieer geen Nangarwear-gegevens.
 - [x] Activeer het subdomein en controleer database, bereikbaarheid en juiste shopidentiteit.
@@ -252,7 +255,9 @@ Gebruik de [Neon API voor databases](https://neon.com/docs/reference/api/branche
 
 [Lokale handleiding en testresultaten](FASE-7.md) · 30 december 2026 · Codex
 
-Beide beheeromgevingen, gereserveerde hosts, subdomeinen, redirects en callbacks zijn lokaal getest. Verificatie, DNS, certificaten en Vercel-aanroepen zijn gesimuleerd. De drie open punten vereisen externe controle.
+Beide beheeromgevingen, gereserveerde hosts, subdomeinen, redirects en callbacks zijn lokaal getest. Verificatie, DNS, certificaten en Vercel-aanroepen zijn gesimuleerd. De eigen klantdomeinen en DNS-delegatie vereisen nog externe controle.
+
+- [x] Bevestig bereikbaarheid van de beheeromgeving en twee winkels via hun standaard subdomeinen.
 
 | Domein | Bestemming |
 |---|---|
@@ -280,7 +285,7 @@ Beide beheeromgevingen, gereserveerde hosts, subdomeinen, redirects en callbacks
 
 [Lokale handleiding en testresultaten](FASE-8.md) · 30 december 2026 · Codex
 
-Getest met een lokaal postvak en twee tijdelijke winkels. Externe e-mailbezorging is nog niet gecontroleerd.
+- [x] Controleer extern dat beide eigenaarsuitnodigingen zijn verzonden en gebruikt, dat per winkel één beheerder bestaat en dat de winkel na inrichting actief is.
 
 - [x] Genereer een tijdelijk, eenmalig activatietoken gekoppeld aan tenant en eigenaar. Bewaar alleen de hash en trek eerdere tokens in bij opnieuw versturen.
 - [x] Verstuur vanuit platformmail een uitnodiging met de juiste shopnaam en een werkend activatieadres. Ondersteun opnieuw versturen en handmatig uitnodigen.
@@ -297,7 +302,7 @@ Getest met een lokaal postvak en twee tijdelijke winkels. Externe e-mailbezorgin
 
 [Lokale handleiding en testbereik](FASE-9.md) · 30 december 2026 · Codex
 
-Twee winkels lokaal getest met gesimuleerde Mollie- en SMTP-antwoorden. Externe mailbezorging blijft open bij fase 8.
+Twee winkels lokaal getest met gesimuleerde Mollie- en SMTP-antwoorden. De externe uitnodigingen zijn bevestigd in fase 8. Transactionele winkelmail blijft open.
 
 - [x] Bewaar Mollie-sleutels en test- of liveconfiguratie per webshop. Controleer ook bestaande alternatieve betaalmethodes.
 - [x] Voorzie een stabiele webhook zoals `https://hooks.shoppilot.nl/mollie/{tenant-public-id}`. Gebruik de publieke ID alleen voor routering.
@@ -333,7 +338,7 @@ Platform 0004 en tenant 0011. PostgreSQL bewaart de wachtrij. De dagelijkse loka
 
 [Lokaal testrapport en herstelprocedure](FASE-11.md) · 31 december 2026 · Codex
 
-De vinkjes gelden voor Docker met fictieve winkels en gesimuleerde externe diensten. Echte DNS, SSL, Vercel-previews, externe mailbezorging, Neon-branchherstel en de productiedoelen voor herstel blijven open. De migratie van een actuele kopie van Nangarwear is hier niet uitgevoerd.
+De lokale acceptatieproeven zijn geslaagd. De aanvullende externe resultaten staan bij fase 13. Vercel-previews, eigen klantdomeinen, winkelmail en Neon-herstel blijven open.
 
 Voer deze controles met minimaal twee onafhankelijke testtenants uit. Bewaar testresultaten zonder persoonsgegevens of geheimen.
 
@@ -407,17 +412,31 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 
 **Doel** · Maak de uitvoering onafhankelijk van de lokale Docker-inrichting. Gebruik lokaal uitsluitend testadapters.
 
-- [ ] Inventariseer installatie, uitnodigingen, DNS, SSL, migraties, mail, opruiming, gezondheidscontroles en back-ups. Noteer eigenaar, frequentie, looptijd en herstelactie per taak.
-- [ ] Leg per app en worker vast welke instellingen en rechten nodig zijn voor lokaal gebruik, preview, externe test en productie. Werk de voorbeelden zonder geheime waarden bij.
-- [ ] Weiger bij het opstarten ontbrekende of tegenstrijdige omgevingsinstellingen. Test dat lokale opdrachten en previews nooit een productiedoel selecteren.
-- [ ] Scheid Docker-specifieke opdrachten van de gemeenschappelijke taakverwerking. Laat migraties en herstartacties in de superadmin dezelfde doelcontrole gebruiken als de CLI.
-- [ ] Kies en documenteer de toekomstige externe planner en uitvoerder. Test de aanroep lokaal met authenticatie, beperkte rechten en bescherming tegen dubbele uitvoering.
-- [ ] Verplaats herhaalpogingen voor orderbevestigingen en shopmail uit de storefronttimer naar de duurzame wachtrij. Voorkom dat twee wachtrijen dezelfde mail versturen.
-- [ ] Geef iedere taak een unieke opdracht, doel, status, tijdslimiet en hervatpunt. Test twee workers, een verlopen vergrendeling en een processtop tijdens uitvoering.
-- [ ] Onderscheid tijdelijke en blijvende fouten. Begrens pogingen, vergroot wachttijden en bied gecontroleerd hervatten na herstel.
-- [ ] Bepaal per tenantstatus welke taken toegestaan blijven. Test onderhoud, blokkering en archivering met open betalingen.
-- [ ] Test eerlijke verwerking over meerdere winkels, begrens gelijktijdige verbindingen en voorkom dat één trage winkel andere taken ophoudt.
-- [ ] Registreer wachttijd, duur, laatste succes en veilige foutmelding. Test waarschuwingen bij een stilgevallen worker of oplopende wachtrij.
+**Installatieworker · 1 januari 2027 · Codex** · [Configuratie en controle](OPZET.md#5-worker-voor-automatische-installaties)
+
+- [x] Registreer de worker als derde npm-workspace en leg de [Railway-configuratie](../apps/worker/railway.ts) vast. Controleer de SDK en het startcommando lokaal.
+- [x] Documenteer de Vercel- en Railway-variabelen met herkomst en veilige voorbeelden.
+- [x] Gebruik dezelfde installatiestappen voor Docker en Neon. Controleer lokaal de expliciete keuze voor Neon en de gescheiden databasedoelen.
+- [x] Test lokaal twee gelijktijdige workers, hervatten na een onderbreking en maximaal drie pogingen met oplopende wachttijd. Stop direct bij een ongeldige aanvraag.
+- [x] Verwerk uitnodigingen afzonderlijk. Test lokaal dat een mailfout de installatie intact laat en een hervatting geen dubbele uitnodiging verstuurt.
+- [x] Controleer de Railway-heartbeat, taakduur en het resultaat van een uitgestelde en daarna geslaagde installatie.
+
+**Overige taken en controles** · [Taken, instellingen en lokale tests](FASE-12B.md)
+
+- [x] Inventariseer installatie, uitnodigingen, DNS, SSL, migraties, mail, opruiming, gezondheidscontroles en back-ups. Noteer eigenaar, frequentie, looptijd en herstelactie per taak.
+- [x] Leg per app en worker vast welke instellingen en rechten nodig zijn voor lokaal gebruik, preview, externe test en productie. Werk de voorbeelden zonder geheime waarden bij.
+- [x] Weiger bij het opstarten ontbrekende of tegenstrijdige omgevingsinstellingen.
+- [ ] Test dat lokale opdrachten en previews nooit een productiedoel selecteren.
+- [x] Scheid Docker-specifieke opdrachten van de gemeenschappelijke taakverwerking. Laat migraties en herstartacties in de superadmin dezelfde doelcontrole gebruiken als de CLI.
+- [x] Kies en documenteer de toekomstige externe planner en uitvoerder. Test de aanroep lokaal met authenticatie, beperkte rechten en bescherming tegen dubbele uitvoering.
+- [x] Verplaats herhaalpogingen voor orderbevestigingen en shopmail uit de storefronttimer naar de duurzame wachtrij. Voorkom dat twee wachtrijen dezelfde mail versturen.
+- [x] Geef iedere taak een unieke opdracht, doel, status en hervatpunt. Test twee workers, een verlopen vergrendeling en een processtop tijdens uitvoering.
+- [ ] Begrens de totale looptijd per taak. Er zijn al time-outs per bewerking en een waarschuwing bij stilstand.
+- [x] Onderscheid tijdelijke en blijvende fouten. Begrens pogingen, vergroot wachttijden en bied gecontroleerd hervatten na herstel.
+- [x] Bepaal per tenantstatus welke taken toegestaan blijven.
+- [ ] Test onderhoud, blokkering en archivering met open betalingen.
+- [x] Test eerlijke verwerking over meerdere winkels, begrens gelijktijdige verbindingen en voorkom dat één trage winkel andere taken ophoudt.
+- [x] Registreer wachttijd, duur, laatste succes en veilige foutmelding. Test waarschuwingen bij een stilgevallen worker of oplopende wachtrij.
 
 **Afgerond wanneer** de planning lokaal zonder geopende storefront doorloopt, taken na een herstart hervatten en dubbele verwerking uitblijft.
 
@@ -445,6 +464,8 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 
 ## Fase 12D — Superadmin, monitoring en herstel
 
+- [x] Toon installatiestappen, status, pogingen, tijdstippen en veilige meldingen onder Achtergrondtaken.
+- [ ] Vernieuw de installatiestatus automatisch tijdens de installatie en controleer de overgang naar Inrichting en Actief.
 - [ ] Toon per webshop bereikbaarheid, laatste controle, schemaversie, databasegrootte en verbindingsgebruik met meettijdstip.
 - [ ] Toon de laatste geslaagde back-up, ouderdom, omvang, laatste herstelproef en eventuele fout. Maak ontbrekende of verouderde metingen herkenbaar.
 - [ ] Voeg filters toe voor winkel, taaktype, periode en status. Toon pogingen, volgende uitvoering, laatste fout en hervatpunt.
@@ -487,7 +508,8 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 
 ## Fase 12F — Git, reproduceerbare installatie en CI
 
-- [ ] Inventariseer gewijzigde, klaargezette, verwijderde en nieuwe bestanden. Controleer conflicterende routes en behoud bestaand werk van anderen.
+- [x] Inventariseer gewijzigde, klaargezette, verwijderde en nieuwe bestanden. Controleer conflicterende routes en behoud bestaand werk van anderen. Controle op 1 januari 2027 · `apps/platform/app/page.tsx` staat in de index en ontbreekt in de werkmap. De optionele catch-all `[[...path]]/page.tsx` bedient ook de hoofdroute.
+- [ ] Los dit verschil in de Git-index op vóór de volgende release en controleer de hoofdroute vanuit de definitieve commit.
 - [ ] Controleer welke bronbestanden, migraties, tests en handleidingen in Git horen. Sluit geheimen, lokale post, databasekopieën, klantdata en gegenereerde uitvoer uit.
 - [ ] Leg ondersteunde Node-, npm-, Prisma- en PostgreSQL-versies vast. Controleer de lockfile en documenteer alle benodigde variabelen met fictieve voorbeelden.
 - [ ] Verdeel afgerond werk in controleerbare commits. Controleer de uiteindelijke Git-inhoud en noteer de exacte revisie die wordt getest.
@@ -503,22 +525,26 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 
 ## Fase 13 — Afzonderlijke externe testomgeving
 
-**Startvoorwaarde** · Fases 12B–12F zijn afgerond en de externe testomgeving, kosten en testdomeinen zijn goedgekeurd. Gebruik geen productiedata of productiesleutels. De oorspronkelijke providercontroles blijven af te vinken in fases 0, 1, 6, 7 en 11. Leg daar ook het bewijs vast.
+**Tussenstand** · De afzonderlijke externe controles hieronder zijn al uitgevoerd. Voor formele acceptatie blijven afronding van 12B–12F, goedkeuring van de testomgeving, kosten en testdomeinen vereist. Gebruik voor verdere proeven geïsoleerde testgegevens en testsleutels.
 
 ### Infrastructuur en isolatie
 
 - [ ] Bevestig het testbudget, de verantwoordelijken, regio, limieten en waarschuwingen voor verbruik. Rond de toepasselijke inventarisatie en credentialcontrole uit fase 0 af.
-- [ ] Maak aparte Neon-testprojecten voor platform en winkels. Controleer herstelvenster, rollen, verbindingsbudget en toegang tot standaarddatabases.
+- [x] Gebruik aparte Neon-projecten voor platform en winkels. Controleer de eigenaar en dat de winkelrollen geen CONNECT-recht op andere niet-systeemdatabases hebben.
+- [ ] Controleer het herstelvenster en het verbindingsbudget van beide projecten.
 - [ ] Richt de twee Vercel-testprojecten uit fase 1 in met eigen roots, gedeelde wijzigingsdetectie en afzonderlijke instellingen voor test en preview.
 - [ ] Controleer dat storefront, superadmin, migraties en workers uitsluitend de vereiste testrechten krijgen. Bewijs dat previews geen productiebronnen kunnen gebruiken.
 - [ ] Publiceer uitsluitend de geteste kandidaatversie op de testhosts. Controleer onafhankelijke builds, routing, logs en terugkeer naar de vorige testversie.
 
 ### Volledige keten
 
-- [ ] Voer de Neon-installatie uit fase 6 uit met twee testwinkels. Onderbreek en hervat een installatie. Controleer dat database, rol, eigenaar en uitnodiging uniek blijven.
-- [ ] Activeer de externe testplanner. Test herstart, dubbele uitvoering, mislukte taken, meldingen en een gefaseerde migratie met een geblokkeerde tweede winkel.
+- [x] Installeer twee winkels op Neon. Hervat de eerste na herstel van de rechten en controleer de automatische herpoging bij de tweede. Controleer de database, rol, eigenaar en één gebruikte uitnodiging per winkel.
+- [ ] Onderbreek de externe worker gecontroleerd tijdens een installatie en controleer na hervatten op dubbele resources en uitnodigingen.
+- [x] Activeer de Railway-worker en bevestig dat een nieuwe aanvraag zonder handmatig terminalcommando wordt verwerkt.
+- [ ] Test extern de workerherstart, dubbele uitvoering, definitief mislukte taken, meldingen en een gefaseerde migratie met een geblokkeerde tweede winkel.
 - [ ] Doorloop fase 7 op een apart testdomein. Test wildcard, hoofddomein, www, TXT-bewijs, SSL, primaire redirects, ontkoppeling en herregistratie. Bewaar bestaande mailrecords.
-- [ ] Verifieer externe platformmail en shopmail bij gecontroleerde testontvangers. Controleer afzenders, domeinauthenticatie, links, bijlagen, bezorgfouten en opnieuw versturen.
+- [x] Controleer externe platformuitnodigingen en de succesvolle nieuwe verzending na een eerdere mailfout.
+- [ ] Test externe winkelmail en controleer voor beide mailstromen afzenders, domeinauthenticatie, links, bijlagen, bezorgfouten en opnieuw versturen.
 - [ ] Voer Mollie-testbetalingen uit met aparte testsleutels. Controleer de opnieuw bij Mollie opgehaalde betaalgegevens volgens fase 9, beide callbackroutes, domeinwissel en blokkering.
 - [ ] Herhaal de kritieke Playwright-scenario’s en de isolatie- en belastingtests uit fase 11 en 12E. Vergelijk met de lokale resultaten en bevestig dat een nieuwe winkel geen deployment vereist.
 - Buiten scope · Test de import van een bestaande fictieve winkel met afwijkende databasenaam, bestaande beheerders en open orders. Vergelijk de gegevens en oefen terugval.

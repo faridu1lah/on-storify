@@ -44,9 +44,25 @@ De [worker](../scripts/install/worker.mjs) neemt een PostgreSQL-sessieslot per t
 
 Stop de ontwikkelservers voor de productiebuilds. Gebruik `npm run test:install` na de lokale database-setup of `npm run test:local` voor de volledige reeks. De [installatietest](../scripts/test-install.mjs) draait binnen de isolatietest met tijdelijke databases, rollen, sleutels en een storefront op loopback. De test controleert ook een foutieve doelverbinding, parallel starten, een timeout na databaseaanmaak, herstel na het vullen, een afgebroken bereikbaarheidscontrole en de isolatie tussen databases. De test ruimt eigen resources op. De [superadmintest](../scripts/test-admin.mjs) controleert de weergave van een stapfout.
 
-## Aparte Neon-test — nog open
+## Externe controle
 
-De [provider](../scripts/install/provider.mjs) gebruikt de Neon API voor [branch-endpoints](https://neon.com/docs/reference/api/branches/list-project-branch-endpoints) en [databaseaanmaak](https://neon.com/docs/reference/api/branches/create-project-branch-database). Alleen de API-simulatie is lokaal getest. Gebruik voor de live proef een leeg testproject, een afzonderlijke testplatformdatabase en een testdomein met een bereikbare wildcard-storefront. Gebruik geen bestaande winkel of productiesleutels.
+1 januari 2027 · Codex · [Opzet](OPZET.md). Gecontroleerd via alleen-lezen queries, Railway-logs en bevestiging door de gebruiker. De app en worker gebruiken afzonderlijke Neon-projecten voor platform en winkels.
+
+| Controle | Eerste winkel via CLI | Tweede winkel via Railway |
+| --- | --- | --- |
+| Installatie | Geslaagd na herstel van rechten | Geslaagd na automatische herpoging |
+| Geslaagde stappen | 7 | 8 inclusief uitnodiging |
+| Prisma | 4 migraties, versie 0011 | 4 migraties, versie 0011 |
+| Verwachte database, rol en eigenaar | Ja | Ja |
+| Andere niet-systeemdatabases met CONNECT | 0 | 0 |
+| Verzonden en gebruikte uitnodigingen | 1 verzonden, 1 gebruikt | 1 verzonden, 1 gebruikt |
+| Beheerders en status | 1, actief | 1, actief |
+
+De Railway-logs tonen `deferred`, daarna `succeeded` en `invite_processed`. Een volledige procesonderbreking tijdens een externe installatie is nog niet beproefd. De registratie van de service bewijst op zichzelf niet dat de IaC-configuratie is toegepast.
+
+## Neon-test herhalen
+
+De [provider](../scripts/install/provider.mjs) gebruikt de Neon API voor [branch-endpoints](https://neon.com/docs/reference/api/branches/list-project-branch-endpoints) en [databaseaanmaak](https://neon.com/docs/reference/api/branches/create-project-branch-database). De lokale simulatie en twee externe installaties zijn geslaagd. Gebruik voor de live proef een leeg testproject, een afzonderlijke testplatformdatabase en een testdomein met een bereikbare wildcard-storefront. Gebruik geen bestaande winkel of productiesleutels.
 
 Geef alleen aan het afgeschermde workerproces de volgende instellingen mee.
 
@@ -61,4 +77,4 @@ Geef alleen aan het afgeschermde workerproces de volgende instellingen mee.
 
 Controleer eerst de [Neon-rolrechten](https://neon.com/docs/reference/compatibility). De controle weigert toegang van de applicatierol tot andere niet-systeemdatabases. Controleer ook de standaarddatabase neondb en de CONNECT-rechten van PUBLIC binnen het lege testproject.
 
-Registreer één aanvraag in de test-superadmin. Start de worker met `npm run db:tenant:create -- TENANT_UUID --neon`. Controleer database-eigenaar, beperkte rol, migraties, winkelidentiteit en bereikbaarheid. Herhaal met dezelfde ID en controleer dat precies één database en rol bestaan. Test daarna herstel met een onderbroken tweede aanvraag. Leg het resultaat vast voordat de live controle wordt afgevinkt.
+Registreer één aanvraag in de test-superadmin. Laat Railway de aanvraag oppakken of gebruik bij een uitgeschakelde worker de handmatige opdracht uit [de handleiding](OPZET.md). Controleer database-eigenaar, beperkte rol, migraties, winkelidentiteit en bereikbaarheid. Herhaal met dezelfde ID en controleer dat precies één database en rol bestaan. Test daarna herstel met een onderbroken tweede aanvraag. Leg het resultaat vast voordat de live controle wordt afgevinkt.

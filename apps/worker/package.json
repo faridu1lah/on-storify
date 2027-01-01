@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "cd ../.. && node apps/worker/index.mjs",
-    "build": "node --check index.mjs && node --check queue.mjs && node --check service.mjs",
+    "build": "node --check index.mjs && node --check queue.mjs && node --check service.mjs && node --check maintenance.mjs && node --check ../../scripts/maintenance.mjs",
     "test": "cd ../.. && node --test scripts/test-worker.mjs"
   },
   "dependencies": {

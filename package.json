@@ -40,7 +40,7 @@
     "db:tenant:create": "node scripts/create-tenant.mjs",
     "db:migration:draft": "node scripts/draft-migration.mjs",
     "db:tenant:migrate": "node scripts/migrate-tenants.mjs",
-    "dev:jobs": "concurrently -k -n install,jobs \"npm run dev:install\" \"node scripts/jobs.mjs --watch\"",
+    "dev:jobs": "npm run worker:local",
     "jobs:once": "node scripts/jobs.mjs",
     "worker:start": "node apps/worker/index.mjs",
     "worker:local": "node apps/worker/index.mjs --local",

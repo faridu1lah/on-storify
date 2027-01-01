@@ -13,6 +13,7 @@ export function local() {
   requireSafe(env.PLATFORM_DATABASE_URL === url("platform_dev"))
   return {
     platform: env.PLATFORM_DATABASE_URL,
+    secret: env.DOMAIN_API_SECRET,
     admin: url("postgres", "postgres"),
     key: env.TENANT_CREDENTIALS_KEY,
     provider: "docker",
@@ -50,7 +51,7 @@ export function neon(env) {
       url.hostname !== new URL(platform).hostname &&
       /^[a-z_][a-z0-9_]*$/.test(url.username),
   )
-  return { provider: "neon", project, branch, admin, token, domain, platform, key }
+  return { provider: "neon", secret: env.DOMAIN_API_SECRET, project, branch, admin, token, domain, platform, key }
 }
 export function target(c, id) {
   requireSafe(z.uuid().safeParse(id).success && /^[0-9a-f]{64}$/i.test(c.key))

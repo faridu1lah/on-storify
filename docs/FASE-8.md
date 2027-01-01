@@ -25,7 +25,7 @@ Start in een tweede terminal `npm run dev:install`. Herstart een al draaiende in
 - Het platform controleert de status, de eigenaar, de geldigheid van het token en de identiteit van de geselecteerde database. Het maakt uitsluitend de eerste beheerder aan. Een publiek registratieverzoek kan deze rol niet verkrijgen.
 - Concepten staan in platform_settings onder een tenantgebonden sleutel. De definitieve instellingen komen via de bestaande wizard in de eigen winkeldatabase. Bij publicatie verwijdert het platform het concept, schrijft een auditregel en vernieuwt de storefront de winkelcache.
 - Het lokale testpostvak staat in apps/platform/.local-mail. De afgeschermde weergave is alleen beschikbaar voor een lokale superadmin met een geldige uitnodiging. De bestanden bevatten de testlinks en zijn uitgesloten van Git. Deel ze niet.
-- Voor latere externe verzending gebruikt alleen de platformapp PLATFORM_SMTP_URL met smtps en PLATFORM_MAIL_FROM. Beide apps gebruiken dezelfde interne DOMAIN_API_SECRET en PLATFORM_DOMAIN. De installatieworker heeft voor de externe platformaanroep ook deze laatste twee waarden nodig. Er is geen externe e-mail verstuurd. De live afleverbaarheid is nog niet getest.
+- Voor latere externe verzending gebruikt alleen de platformapp PLATFORM_SMTP_URL met smtps en PLATFORM_MAIL_FROM. Beide apps gebruiken dezelfde interne DOMAIN_API_SECRET en PLATFORM_DOMAIN. De installatieworker heeft voor de externe platformaanroep ook deze laatste twee waarden nodig. De externe platformuitnodigingen zijn op 1 januari 2027 gecontroleerd. Beide winkels hebben een gebruikte uitnodiging, één beheerder en status actief. Zie [de controle in fase 6](FASE-6.md#externe-controle). Winkelmail blijft apart te testen.
 
 ## Controle
 

@@ -6,15 +6,30 @@ import { connect } from "./platform-local.mjs"
 import { target, withTarget, neonDatabase } from "./install/provider.mjs"
 import { install } from "./install/worker.mjs"
 
-export async function testInstall({ mail, issue, platform, admin, url, key, port, call, dbs, roles }) {
+export async function testInstall({
+  secret,
+  platformPort,
+  mail,
+  issue,
+  platform,
+  admin,
+  url,
+  key,
+  port,
+  call,
+  dbs,
+  roles,
+}) {
   await admin.query("GRANT CONNECT ON DATABASE " + platform.name + " TO platform_dev_app")
   await platform.db.query(
-    "GRANT SELECT, INSERT, UPDATE ON tenants, tenant_domains, tenant_databases, provisioning_jobs, provisioning_steps, migration_runs, maintenance_jobs TO platform_dev_app; GRANT SELECT, INSERT ON audit_logs TO platform_dev_app",
+    "GRANT SELECT, INSERT, UPDATE ON tenants, tenant_domains, tenant_databases, provisioning_jobs, provisioning_steps, migration_runs, maintenance_jobs TO platform_dev_app; GRANT SELECT, DELETE ON maintenance_jobs,platform_sessions,platform_login_limits TO platform_dev_app; GRANT SELECT, INSERT ON audit_logs TO platform_dev_app",
   )
   const c = {
     platform: url(platform.name, "platform_dev_app"),
     admin: url("postgres", "postgres"),
     domain: "localhost",
+    secret,
+    platformPort,
     provider: "docker",
     project: "test",
     branch: "local",

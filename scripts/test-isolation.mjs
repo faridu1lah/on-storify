@@ -1,3 +1,4 @@
+import {mailHeaders} from "./shop-mail.mjs"
 import { deploy } from "./prisma-deploy.mjs"
 import {mkdtempSync,rmSync} from "node:fs"
 import {tmpdir} from "node:os"
@@ -121,12 +122,24 @@ try {
     try { await call("unknown","/"); break } catch { await sleep(250) }
   }
   const issue=async id=>assert.equal((await fetch(base+"/api/internal/onboarding",{method:"POST",headers:{origin:base,authorization:"Bearer "+secret,"content-type":"application/json"},body:JSON.stringify({operation:"invite",id})})).status,200)
-  await testInstall({mail,issue,platform,admin,url,key,port,call,dbs,roles})
+  await testInstall({secret,platformPort,mail,issue,platform,admin,url,key,port,call,dbs,roles})
   const [a,b] = shops
   assert.equal((await call("alpha","/")).code,503)
   assert.equal((await call("alpha","/login")).code,200)
   assert.equal((await call("alpha","/api/account/checkout",{body:{}})).code,503)
+  const mailPath = "/api/internal/mail"
+  assert.equal((await call("alpha",mailPath,{body:{},headers:mailHeaders(secret,a.id)})).code,503)
   for(const shop of shops) await shop.status("active")
+  assert.equal((await call("alpha",mailPath,{body:{}})).code,403)
+  assert.equal((await call("alpha",mailPath,{body:{},headers:mailHeaders(secret,b.id)})).code,403)
+  assert.equal((await call("alpha",mailPath,{body:{},headers:mailHeaders(secret,a.id,String(Date.now()-120000))})).code,403)
+  assert.equal((await call("alpha",mailPath,{body:{},headers:mailHeaders(secret,a.id)})).code,200)
+  const delayed = await a.db.query("INSERT INTO email_outbox(to_email,subject,body,delivery_payload,next_attempt_at) VALUES('test@example.test','Test','Test','{}',now()) RETURNING id")
+  const mailChecks = await Promise.all([1,2].map(()=>call("alpha",mailPath,{body:{},headers:mailHeaders(secret,a.id)})))
+  assert.deepEqual(mailChecks.map(res=>res.code),[200,200])
+  assert.equal((await a.db.query("SELECT attempts FROM email_outbox WHERE id=$1",[delayed.rows[0].id])).rows[0].attempts,1)
+  await a.db.query("DELETE FROM email_outbox WHERE id=$1",[delayed.rows[0].id])
+  console.log("OK · mailroute, doelbinding, handtekening, verloop en winkelstatus")
   for(const path of ["/","/robots.txt","/sitemap.xml","/api/company","/api/uploads/"+user,"/admin","/api/account/checkout"]) {
     assert.equal((await call("unknown",path,{headers:{"x-forwarded-host":"alpha.localhost","x-shop-access":"setup"}})).code,404,path)
   }
@@ -194,6 +207,7 @@ try {
   const {testRecovery}=await import("./test-recovery.mjs")
   await testRecovery(a,b,platform,mail)
   await a.status("suspended")
+  assert.equal((await call("alpha",mailPath,{body:{},headers:mailHeaders(secret,a.id)})).code,503)
   assert.equal((await call("alpha","/api/account/checkout",{body:{}})).code,503)
   assert.equal((await call("alpha","/api/company",{headers:{"x-shop-access":"callback"}})).code,503)
   assert.equal((await call("alpha","/api/mollie/webhook",{body:"id=local_nonexistent",headers:{"content-type":"application/x-www-form-urlencoded",origin:""}})).code,200)
@@ -202,6 +216,7 @@ try {
   assert.equal((await call("alpha","/api/company")).code,200)
   await a.status("suspended")
   await a.status("archived")
+  assert.equal((await call("alpha",mailPath,{body:{},headers:mailHeaders(secret,a.id)})).code,404)
   assert.equal((await call("alpha","/")).code,404)
   const output=Buffer.concat(logs).toString()
   for(const value of [password,key,secret,platform.connection,email])assert.ok(!output.includes(value),"Sensitive test value in server logs")

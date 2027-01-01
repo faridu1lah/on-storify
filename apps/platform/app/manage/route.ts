@@ -43,6 +43,30 @@ export async function POST(request: Request) {
     return response
   }
   try {
+    if (action === "retryMaintenance") {
+      const job = z.uuid().parse(form.get("job"))
+      await db().$transaction(async (tx) => {
+        const task = await tx.maintenance_jobs.findUnique({ where: { id: job } })
+        if (!task || task.status !== "failed") throw new Invalid()
+        if (task.tenant_id) {
+          const target = await tx.tenant_databases.findFirst({
+            where: {
+              tenant_id: task.tenant_id, status: "active",
+              provider: process.env.PLATFORM_DOMAIN ? "neon" : "docker",
+              tenants: { status: task.kind === "Winkelmail" ? "active" : { in: ["active", "setup"] } },
+            },
+          })
+          if (!target) throw new Invalid()
+        }
+        const updated = await tx.maintenance_jobs.updateMany({
+          where: { id: job, status: "failed" },
+          data: { status: "pending", attempts: 0, due_at: new Date(), finished_at: null, safe_error: null },
+        })
+        if (updated.count !== 1) throw new Invalid()
+        await audit(tx, actor, "Onderhoud hervat", job, task.tenant_id ?? undefined)
+      })
+      return go("/taken?saved=1")
+    }
     if (action === "migrate" || action === "retryMigration") {
       const id = z.uuid().parse(form.get("id"))
       await db().$transaction(async (tx) => {
@@ -50,7 +74,7 @@ export async function POST(request: Request) {
           where: {
             tenant_id: id,
             status: "active",
-            provider: "docker",
+            provider: process.env.PLATFORM_DOMAIN ? "neon" : "docker",
             tenants: { status: { in: ["setup", "active", "suspended"] } },
           },
         })

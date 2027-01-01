@@ -33,7 +33,12 @@ Open voor automatische controles een tweede terminal en draai `npm run dev:domai
 
 Stop de ontwikkelservers voor de builds. Draai `npm run test:domains` na de lokale database-setup of `npm run test:local` voor de complete reeks. De tests starten beide apps op loopback met tijdelijke databases, rollen en sessies. Zie [domeintests](../scripts/test-domains.mjs), [superadmintests](../scripts/test-admin.mjs) en [isolatietests](../scripts/test-isolation.mjs). De tests gebruiken een nagebootste Vercel API en voeren geen externe domeinwijzigingen uit.
 
-## Nog open voor een afzonderlijke Vercel-test
+## Externe controle
+
+- [x] Controleer de superadmin en twee standaard winkelsubdomeinen via de externe installatie en onboarding.
+- [x] Controleer de interne communicatie tussen de apps via de activatie en publicatie.
+
+### Nog open voor een afzonderlijke Vercel-test
 
 Gebruik uitsluitend testprojecten en een eigen testdomein. De lokale test bewijst geen werking van externe DNS, certificaten of Vercel-projectrechten.
 

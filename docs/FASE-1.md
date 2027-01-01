@@ -31,10 +31,10 @@ npm run build:platform en npm run build:storefront genereren de betreffende clie
 - npm test gaf dezelfde 38 geslaagde tests als fase 0. npm run typecheck en npm run lint controleren beide apps.
 - Beide apps lokaal gestart. De drie hoofdpagina’s, /api/company, /cart en /login gaven HTTP 200. Geen echte betalingen, klantdata of externe e-mail gebruikt.
 
-## Vercel — nog uit te voeren
+## Vercel — platform en storefront bereikbaar, previews nog controleren
 
 Koppel dezelfde repository aan twee Next.js-projecten met root directories apps/platform en apps/storefront. Laat bestanden buiten de root directory toe voor scripts, database en de gezamenlijke lockfile. Controleer bij [monorepo-instellingen](https://vercel.com/docs/monorepos) dat wijzigingen in gedeelde bestanden beide builds activeren. Laat bij twijfel beide bouwen.
 
-Stel productiegeheimen uitsluitend op Production in. Geef de storefront geen Neon- of Vercel-beheertokens. De previewcontrole blokkeert bekende externe credentials. Voor functionele shoppreviews moet later een afgeschermde testdatabase worden toegestaan en de controle daarop worden toegespitst. Verifieer beide echte preview-URL’s vóór afvinken. Er is niets gepubliceerd.
+Stel productiegeheimen uitsluitend op Production in. Geef de storefront geen Neon- of Vercel-beheertokens. De previewcontrole blokkeert bekende externe credentials. Voor functionele shoppreviews moet later een afgeschermde testdatabase worden toegestaan en de controle daarop worden toegespitst. Verifieer beide echte preview-URL’s vóór afvinken.
 
 De oorspronkelijke README bevatte een mogelijke toegangssleutel. De werkversie is opgeschoond. De oude Git-historie is niet herschreven. Controleer en roteer een nog actieve sleutel vóór publicatie.

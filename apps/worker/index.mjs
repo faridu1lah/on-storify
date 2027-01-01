@@ -1,3 +1,4 @@
+import { maintain } from "./maintenance.mjs"
 import { serve, settings } from "./service.mjs"
 
 const controller = new AbortController()
@@ -13,8 +14,10 @@ for (const name of ["SIGTERM", "SIGINT"])
   })
 try {
   const options = settings(process.env, process.argv.slice(2))
-  await serve({ ...options, log, signal: controller.signal })
+  const runtime = { ...options, log, signal: controller.signal }
+  await Promise.all([serve(runtime), maintain(runtime)])
 } catch {
+  controller.abort()
   log("worker_error", { message: "Controleer de workerinstellingen en het gekozen doel." })
   process.exitCode = 1
 }

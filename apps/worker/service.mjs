@@ -6,9 +6,22 @@ import { poll } from "./queue.mjs"
 export function settings(env, args) {
   const interval = Number(env.WORKER_INTERVAL_MS ?? 5000)
   requireSafe(Number.isInteger(interval) && interval >= 1000 && interval <= 60000)
-  if (args.length === 1 && args[0] === "--local") return { config: local(), interval }
+  requireSafe(
+    env.VERCEL_ENV !== "preview" &&
+      !env.RAILWAY_PULL_REQUEST_ID &&
+      !/^(preview|pr-)/i.test(env.RAILWAY_ENVIRONMENT_NAME ?? ""),
+  )
+  if (args.length === 1 && args[0] === "--local") {
+    requireSafe(
+      !env.NEON_ADMIN_DIRECT_URL && !env.PLATFORM_DIRECT_URL && !env.NEON_API_KEY && !env.WORKER_PROVIDER,
+    )
+    const config = local()
+    requireSafe(config.secret?.length >= 32 && /^[a-f0-9]{64}$/.test(config.key))
+    return { config, interval }
+  }
   requireSafe(!args.length && env.WORKER_PROVIDER === "neon")
   const config = neon(env)
+  requireSafe(!config.domain.endsWith(".localhost") && !env.LOCAL_PG_PASSWORD)
   for (const raw of [config.admin, config.platform]) {
     const url = neonTarget(raw)
     requireSafe(url.searchParams.getAll("sslmode").length === 1)

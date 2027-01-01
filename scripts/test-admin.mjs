@@ -36,7 +36,10 @@ try {
   const email = "test@example.test"
   const urlUnderTest = new URL(url(name, "postgres"))
   const create = (confirm, address = email) => firstAdmin(db, urlUnderTest, master, address, confirm)
-  await assert.rejects(create(() => "invalid"), /2FA-code/)
+  await assert.rejects(
+    create(() => "invalid"),
+    /2FA-code/,
+  )
   assert.equal((await db.query("SELECT FROM platform_users")).rowCount, 0)
   let otp, password
   await create((uri, generated) => {
@@ -49,8 +52,14 @@ try {
   ).rows[0]
   assert.ok(encrypted.startsWith("v1:") && !encrypted.includes(otp.secret.base32))
   assert.equal((await db.query("SELECT FROM audit_logs WHERE action='Beheerder aangemaakt'")).rowCount, 1)
-  await assert.rejects(create(() => assert.fail()), /bestaat al/)
-  await assert.rejects(create(() => assert.fail(), "second@example.test"), /bestaat al/)
+  await assert.rejects(
+    create(() => assert.fail()),
+    /bestaat al/,
+  )
+  await assert.rejects(
+    create(() => assert.fail(), "second@example.test"),
+    /bestaat al/,
+  )
   const server = createServer().listen(0, "127.0.0.1")
   await once(server, "listening")
   const { port } = server.address()
@@ -261,6 +270,23 @@ try {
     (await db.query("SELECT status FROM migration_runs WHERE id=$1", [run])).rows[0].status,
     "pending",
   )
+  const maintenance = (
+    await db.query(
+      "INSERT INTO maintenance_jobs(tenant_id,kind,slot,status,attempts) VALUES($1,'Winkelmail',now(),'failed',3) RETURNING id",
+      [id],
+    )
+  ).rows[0].id
+  await check("/taken", "Winkelmail")
+  await check("/taken","Wacht op de eerste onderhoudsronde")
+  await db.query("INSERT INTO platform_settings(key,value,updated_at) VALUES('worker:maintenance','{}',now()-interval '6 minutes')")
+  await check("/taken","Al vijf minuten geen voltooide ronde")
+  assert.equal(await post({ action: "retryMaintenance", job: maintenance }), "/taken?saved=1")
+  assert.match(await post({ action: "retryMaintenance", job: maintenance }), /error=invalid/)
+  assert.equal(
+    (await db.query("SELECT FROM audit_logs WHERE action='Onderhoud hervat' AND tenant_id=$1", [id]))
+      .rowCount,
+    1,
+  )
   for (const action of ["suspended", "active"]) {
     assert.equal(await post({ id, action }), result)
     assert.equal((await db.query("SELECT status FROM tenants WHERE id=$1", [id])).rows[0].status, action)
@@ -290,7 +316,7 @@ try {
   assert.equal((await db.query("SELECT * FROM provisioning_jobs WHERE status='cancelled'")).rowCount, 1)
   assert.equal(
     (await db.query("SELECT * FROM audit_logs WHERE tenant_id=$1 AND actor_id IS NOT NULL", [id])).rowCount,
-    19,
+    20,
   )
   assert.deepEqual(
     (

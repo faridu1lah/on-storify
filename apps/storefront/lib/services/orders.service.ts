@@ -663,7 +663,7 @@ export async function deliverOrderConfirmation(orderId: string) {
 export async function retryOrderConfirmations() {
   const { rows } = await query<{ id: string }>(
     `SELECT id FROM orders WHERE confirmation_due_at<=NOW() AND order_confirmation_sent_at IS NULL
-       AND status <> 'cancelled' ORDER BY confirmation_due_at LIMIT 10`)
+       AND status <> 'cancelled' AND (payment_method='cod' OR payment_status='paid') ORDER BY confirmation_due_at LIMIT 10`)
   for (const row of rows) await deliverOrderConfirmation(row.id)
 }
 

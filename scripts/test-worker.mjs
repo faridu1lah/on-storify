@@ -1,3 +1,4 @@
+import { maintain } from "../apps/worker/maintenance.mjs"
 import assert from "node:assert/strict"
 import test from "node:test"
 import { serve, settings } from "../apps/worker/service.mjs"
@@ -18,6 +19,11 @@ test("explicit Neon opt-in and separate direct targets", () => {
   assert.equal(settings(env, []).config.provider, "neon")
   for (const override of [
     { WORKER_PROVIDER: "" },
+    { VERCEL_ENV: "preview" },
+    { RAILWAY_ENVIRONMENT_NAME: "pr-123" },
+    { RAILWAY_PULL_REQUEST_ID: "23" },
+    { PLATFORM_DOMAIN: "shop.localhost" },
+    { LOCAL_PG_PASSWORD: "test" },
     { CONFIRM_NEON_TARGET: "other/br-test" },
     { DOMAIN_API_SECRET: "" },
     { WORKER_INTERVAL_MS: "0" },
@@ -46,4 +52,31 @@ test("backoff, recovery, heartbeat, bounded idle delay and graceful stop", async
   assert.equal(events.at(-1).event, "stopped")
   assert.ok(events.some((x) => x.event === "reconnected") && events.some((x) => x.event === "heartbeat"))
   assert.ok(!JSON.stringify(events).includes("secret"))
+})
+
+test("local commands fail closed when supplied with Neon credentials", () => {
+  assert.throws(() => settings(env, ["--local"]))
+})
+
+test("maintenance recovers after lost connection without logging secrets", async () => {
+  const stop = new AbortController(),
+    events = []
+  let n = 0
+  await maintain({
+    config: {},
+    signal: stop.signal,
+    log: (event, data) => events.push({ event, data }),
+    run: async () => {
+      if (!n++) throw Error("private connection string")
+      stop.abort()
+      return 5
+    },
+    wait: async () => {},
+  })
+  assert.deepEqual(
+    events.map((x) => x.event),
+    ["maintenance_error", "maintenance_heartbeat"],
+  )
+  assert.equal(events.at(-1).data.ready, 5)
+  assert.ok(!JSON.stringify(events).includes("private"))
 })

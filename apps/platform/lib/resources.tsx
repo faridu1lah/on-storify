@@ -128,7 +128,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
               d.schema_version,
               version,
               d.status === "failed" ? "Ongebruikt · controle vereist" : d.status,
-              d.status === "active" && d.provider === "docker"
+              d.status === "active" && d.provider === (process.env.PLATFORM_DOMAIN ? "neon" : "docker")
                 ? (() => {
                     const job = open.find((j) => j.tenant_id === d.tenant_id)
                     if (job && job.status !== "failed") return <Badge key={job.id} value={job.status} />
@@ -172,9 +172,26 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
     include: { ...tenant, provisioning_steps: { orderBy: { started_at: "asc" } } },
     orderBy: { created_at: "desc" },
   })
-  if (page === "taken")
+  if (page === "taken") {
+    const [{ heartbeat, stalled, behind }] = await client.$queryRaw<
+      { heartbeat: Date | null; stalled: boolean; behind: number }[]
+    >`
+      SELECT max(updated_at) AS heartbeat, max(updated_at) < now() - interval '5 minutes' AS stalled,
+        (SELECT count(*)::int FROM maintenance_jobs
+         WHERE status IN ('running','pending') AND due_at < now() - interval '10 minutes'
+         AND (${id ?? null}::uuid IS NULL OR tenant_id=${id ?? null}::uuid)) AS behind
+      FROM platform_settings WHERE key='worker:maintenance'`
     return (
       <>
+        <Panel title="Onderhoudsworker">
+          {!heartbeat ? (
+            <p>Wacht op de eerste onderhoudsronde.</p>
+          ) : (
+            <p>Laatste voltooide ronde · {date(heartbeat)}</p>
+          )}
+          {stalled && <p role="alert">Al vijf minuten geen voltooide ronde. Controleer de workerlogs.</p>}
+          {behind > 0 && <p role="alert">Meer dan tien minuten achterstand bij {behind} onderhoudstaken.</p>}
+        </Panel>
         {!id && (
           <Panel title="Installaties">
             <Table
@@ -194,10 +211,44 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
         )}
         <Panel title="Onderhoud">
           <Table
-            cols={["Taak", "Status", "Pogingen", "Gepland", "Melding"]}
+            cols={[
+              "Webshop",
+              "Taak",
+              "Status",
+              "Pogingen",
+              "Gepland",
+              "Volgende poging",
+              "Einde",
+              "Melding",
+              "Actie",
+            ]}
             rows={(
-              await client.maintenance_jobs.findMany({ where, orderBy: { slot: "desc" }, take: 50 })
-            ).map((j) => [j.kind, j.status, j.attempts, date(j.slot), j.safe_error ?? "—"])}
+              await client.maintenance_jobs.findMany({
+                where,
+                include: tenant,
+                orderBy: { slot: "desc" },
+                take: 50,
+              })
+            ).map((j) => [
+              j.tenants?.name ?? "Platform",
+              j.kind,
+              j.status,
+              j.attempts,
+              date(j.slot),
+              j.status === "pending" ? date(j.due_at) : "—",
+              date(j.finished_at),
+              j.safe_error ?? "—",
+              j.status === "failed" ? (
+                <form key={j.id} action="/manage" method="post">
+                  <input type="hidden" name="job" value={j.id} />
+                  <button name="action" value="retryMaintenance">
+                    Hervatten
+                  </button>
+                </form>
+              ) : (
+                "—"
+              ),
+            ])}
           />
         </Panel>
         <Panel title="Installatiestappen">
@@ -225,6 +276,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
         )}
       </>
     )
+  }
   const invitations = await client.tenant_invitations.findMany({
     where,
     include: tenant,

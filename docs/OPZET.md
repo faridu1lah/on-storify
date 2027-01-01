@@ -206,6 +206,12 @@ Railpack gebruikt de repositoryroot, bouwt met `npm run build -w apps/worker` en
 
 **Optionele fallback.** Voor een latere Docker-build moet `apps/worker/Dockerfile` in Git staan. Vervang dan het build-object in de workerconfiguratie door `build: { builder: "DOCKERFILE", dockerfilePath: "apps/worker/Dockerfile" }` en controleer het plan opnieuw.
 
+### Onderhoud vanaf fase 12B
+
+Dezelfde worker voert ook periodiek onderhoud en aangevraagde migraties uit. Zie [taken, bevoegdheden en herstel](FASE-12B.md). Er zijn geen nieuwe sleutels of Prisma-migraties nodig. Gebruik de bestaande DOMAIN_API_SECRET op platform, storefront en worker. Bij een latere uitrol eerst beide webapps bijwerken en daarna de worker. Controleer dat de oude storefronttimer en losse onderhoudsplanners niet meer draaien. Laat de worker geen tweede keer als cron starten.
+
+Controleer in **Achtergrondtaken** de laatste onderhoudsronde en in de logs `maintenance_heartbeat`. Een geslaagde installatie alleen bewijst geen werkende mail- en DNS-controles. Een actieve worker controleert elke 30 seconden op onderhoud en kan daardoor de slaapstand van Neon verhinderen.
+
 ### Monitoring en hervatten
 
 - Open **Superadmin → Achtergrondtaken** voor stappen, pogingen, tijdstippen en meldingen. Zoek in Railway op de tenant- of taak-UUID. De JSON-logs vermelden `processing`, `succeeded`, `busy` bij een bezet slot en `deferred` bij uitstel. De uitnodiging volgt in een aparte ronde.
