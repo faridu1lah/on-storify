@@ -1,7 +1,7 @@
 import { tenantSchema } from "./tenant-schema"
 import { PGlite } from "@electric-sql/pglite"
 import { it, expect, vi } from "vitest"
-import { syncMolliePaymentForOrder } from "@/lib/services/orders.service"
+import { retryOrderConfirmations, syncMolliePaymentForOrder } from "@/lib/services/orders.service"
 import { addOutboxEmail, retryOutbox } from "@/lib/services/email-outbox.service"
 import { getPublicAppUrl } from "@/lib/public-url"
 
@@ -68,9 +68,7 @@ it("isolates identical payments, senders, messages and retry leases across shops
   try {
     for (shop of ["alpha", "beta"]) {
       const db = (databases[shop] = new PGlite())
-      await db.exec(
-        tenantSchema,
-      )
+      await db.exec(tenantSchema)
       await db.query("INSERT INTO users(name,email,password_hash) VALUES ('Test',$1,'x')", [
         shop + "@example.org",
       ])
@@ -120,6 +118,34 @@ it("isolates identical payments, senders, messages and retry leases across shops
         }),
       )
     }
+    mail.mockClear()
+    mail.mockRejectedValue(Object.assign(Error("timeout"), { code: "ETIMEDOUT" }))
+    const db = databases[shop]
+    await addOutboxEmail({ toEmail: "limit@example.test", subject: "Limit", body: "test" })
+    for (let i = 0; i < 6; i++) {
+      await db.exec("UPDATE email_outbox SET next_attempt_at=NOW() WHERE delivery_payload IS NOT NULL")
+      await retryOutbox()
+    }
+    expect(mail).toHaveBeenCalledTimes(5)
+    expect(
+      (
+        await db.query(
+          "SELECT attempts,next_attempt_at,delivery_payload FROM email_outbox WHERE subject='Limit'",
+        )
+      ).rows,
+    ).toEqual([{ attempts: 5, next_attempt_at: null, delivery_payload: null }])
+    mail.mockClear()
+    await db.exec(
+      "UPDATE orders SET confirmation_attempts=9,confirmation_due_at=NOW(),order_confirmation_sent_at=NULL",
+    )
+    await retryOrderConfirmations()
+    expect((await db.query("SELECT confirmation_attempts,confirmation_due_at FROM orders")).rows).toEqual([
+      { confirmation_attempts: 10, confirmation_due_at: null },
+    ])
+    mail.mockResolvedValue(undefined)
+    await retryOutbox()
+    await retryOrderConfirmations()
+    expect(mail).toHaveBeenCalledTimes(1)
   } finally {
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()

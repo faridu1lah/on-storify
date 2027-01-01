@@ -1,6 +1,6 @@
 # On-Storify — implementatieplan voor meerdere webshops
 
-**Stand 1 januari 2027 · Codex** — Twee nieuwe winkels zijn actief. De eerste is via de CLI ingericht, de tweede automatisch met Railway. De uitbreiding van de worker is lokaal getest. De resterende controles staan in fase 12B. De externe resultaten tellen mee voor fase 13. De volledige acceptatie en herstelproef staan nog open. Import en de overstap van Nangarwear vallen buiten scope.
+**Stand 1 januari 2027 · Codex** — Twee nieuwe winkels zijn actief. De eerste is via de CLI ingericht, de tweede automatisch met Railway. De worker en fase 12C zijn lokaal getest. De resterende controles van fase 12B staan nog open. De externe resultaten tellen mee voor fase 13. De volledige acceptatie en herstelproef staan nog open. Import en de overstap van Nangarwear vallen buiten scope.
 
 **Controle** · [Opzet en uitvoering](OPZET.md) · [Neon en Railway](FASE-6.md#externe-controle) · [Onboarding](FASE-8.md). De controle combineert de Railway-logs, de bevestiging van de gebruiker en alleen-lezen controles op beide Neon-databases. De twee workertests zijn opnieuw geslaagd. De eerdere lokale suite omvatte 53 tests, beide builds, typecheck en lint.
 
@@ -434,7 +434,8 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 - [ ] Begrens de totale looptijd per taak. Er zijn al time-outs per bewerking en een waarschuwing bij stilstand.
 - [x] Onderscheid tijdelijke en blijvende fouten. Begrens pogingen, vergroot wachttijden en bied gecontroleerd hervatten na herstel.
 - [x] Bepaal per tenantstatus welke taken toegestaan blijven.
-- [ ] Test onderhoud, blokkering en archivering met open betalingen.
+- [x] Test blokkering tijdens een open betaling en controleer de oude en vaste callbackroute. Zie fase 12C.
+- [ ] Test onderhoud en archivering met open betalingen.
 - [x] Test eerlijke verwerking over meerdere winkels, begrens gelijktijdige verbindingen en voorkom dat één trage winkel andere taken ophoudt.
 - [x] Registreer wachttijd, duur, laatste succes en veilige foutmelding. Test waarschuwingen bij een stilgevallen worker of oplopende wachtrij.
 
@@ -442,23 +443,25 @@ Voorkeur is de bestaande database rechtstreeks te koppelen als infrastructuur, r
 
 ## Fase 12C — Lokale e-mail en betaalstromen
 
+**Lokaal afgerond** · [Handleiding en testopzet](FASE-12C.md). Beide winkels zijn via HTTP getest met Mailpit en een gesimuleerde betaalprovider. Er zijn geen externe transacties uitgevoerd.
+
 ### Mailpit en bezorging
 
-- [ ] Voeg Mailpit aan de lokale Docker-omgeving toe. Bind de interface aan loopback, schakel doorsturen uit en documenteer starten, bekijken en opruimen.
-- [ ] Maak een expliciete lokale mailconfiguratie voor platform en winkels. Sta alleen de vaste testbestemming toe en behoud de bestaande SMTP-controles in andere omgevingen.
-- [ ] Controleer afzender, antwoordadres, ontvanger, taal, huisstijl, links en bijlagen bij twee winkels met dezelfde klant.
-- [ ] Test uitnodigen, opnieuw uitnodigen, verificatie, wachtwoordherstel, gastactivatie, orderbevestiging, verzending en nieuwsbrief.
-- [ ] Simuleer een mislukte eerste uitnodiging. Controleer dat een ingetrokken record de volgende bezorgpoging niet blokkeert en dat alleen de juiste link werkt.
-- [ ] Test time-outs, uitval, herstel, maximale pogingen en handmatig opnieuw verzenden. Voorkom dat oude testmail later bij echte ontvangers terechtkomt.
+- [x] Voeg Mailpit aan de lokale Docker-omgeving toe. Bind de interface aan loopback, schakel doorsturen uit en documenteer starten, bekijken en opruimen.
+- [x] Maak een expliciete lokale mailconfiguratie voor platform en winkels. Sta alleen de vaste testbestemming toe en behoud de bestaande SMTP-controles in andere omgevingen.
+- [x] Controleer afzender, antwoordadres, ontvanger, taal, huisstijl, links en bijlagen bij twee winkels met dezelfde klant.
+- [x] Test uitnodigen, opnieuw uitnodigen, verificatie, wachtwoordherstel, gastactivatie, orderbevestiging, verzending en nieuwsbrief.
+- [x] Simuleer een mislukte eerste uitnodiging. Controleer dat een ingetrokken record de volgende bezorgpoging niet blokkeert en dat alleen de juiste link werkt.
+- [x] Test time-outs, uitval, herstel, maximale pogingen en handmatig opnieuw verzenden. Voorkom dat oude testmail later bij echte ontvangers terechtkomt.
 
 ### Betalingen
 
-- [ ] Laat een lokale betaalprovider de volledige browserflow ondersteunen, inclusief doorsturen, terugkeer, annulering en callbacks. Blokkeer echte betaalverzoeken.
-- [ ] Test betaling bij levering en gesimuleerde Mollie-betalingen als gast en klant met korting, verzendkosten en voorraadcontrole.
-- [ ] Test open, betaald, mislukt, verlopen en geannuleerd. Controleer orderstatus, voorraad, factuur, klantmail en nieuwe betaalpogingen.
-- [ ] Test dubbele, vertraagde en verkeerd geadresseerde callbacks, een afwijkend bedrag of valuta en een vervangen betaalreferentie.
-- [ ] Wissel het primaire domein en blokkeer de winkel tijdens een open betaling. Test de oude en de vaste callbackroute.
-- [ ] Vergelijk de lokale betaalregistratie met de orders. Toon afwijkingen voor handmatige controle zonder automatisch opnieuw te incasseren.
+- [x] Laat een lokale betaalprovider de volledige browserflow ondersteunen, inclusief doorsturen, terugkeer, annulering en callbacks. Blokkeer echte betaalverzoeken.
+- [x] Test betaling bij levering en gesimuleerde Mollie-betalingen als gast en klant met korting, verzendkosten en voorraadcontrole.
+- [x] Test open, betaald, mislukt, verlopen en geannuleerd. Controleer orderstatus, voorraad, factuur, klantmail en nieuwe betaalpogingen.
+- [x] Test dubbele, vertraagde en verkeerd geadresseerde callbacks, een afwijkend bedrag of valuta en een vervangen betaalreferentie.
+- [x] Wissel het primaire domein en blokkeer de winkel tijdens een open betaling. Test de oude en de vaste callbackroute.
+- [x] Vergelijk de lokale betaalregistratie met de orders. Toon afwijkingen voor handmatige controle zonder automatisch opnieuw te incasseren.
 
 **Afgerond wanneer** twee winkels de volledige klantflow lokaal doorlopen, alle mail in Mailpit blijft en herhaling geen dubbele zakelijke gevolgen heeft.
 

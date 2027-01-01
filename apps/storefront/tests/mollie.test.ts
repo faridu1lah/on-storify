@@ -55,3 +55,15 @@ it("keeps open, authorized and unknown statuses pending", () => {
   for (const status of ["open", "authorized", "pending", "unknown"]) expect(mapMollieStatus(status)).toBe("pending")
   for (const status of ["paid", "canceled", "expired", "failed"]) expect(mapMollieStatus(status)).toBe(status)
 })
+
+it("blocks real requests when sandbox settings conflict or a local database lacks sandbox mode", async()=>{
+  const send=vi.fn()
+  vi.stubGlobal("fetch",send)
+  vi.stubEnv("PLATFORM_DATABASE_READ_URL","postgresql://127.0.0.1/shop")
+  vi.stubEnv("LOCAL_SANDBOX","")
+  await expect(getMolliePayment("tr_example")).rejects.toThrow("LOCAL_SANDBOX")
+  vi.stubEnv("LOCAL_SANDBOX","1")
+  vi.stubEnv("PLATFORM_DATABASE_READ_URL","postgresql://remote.example/shop")
+  await expect(getMolliePayment("tr_example")).rejects.toThrow("sandbox")
+  expect(send).not.toHaveBeenCalled()
+})

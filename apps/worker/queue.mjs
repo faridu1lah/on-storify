@@ -35,7 +35,7 @@ async function invitation(db, job, send) {
         "SELECT revoked_at FROM tenant_invitations WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 1",
         [tenant],
       )
-      if (prior.rowCount) ok = !prior.rows[0].revoked_at
+      if (prior.rowCount && !prior.rows[0].revoked_at) ok = true
       else if (claimed.rows[0].attempts <= 3) {
         await send(tenant)
         ok = true

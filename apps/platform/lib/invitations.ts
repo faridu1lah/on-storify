@@ -36,8 +36,17 @@ async function deliver(id: string, to: string, name: string, host: string, token
     "/activate#" +
     token +
     "\n\nGeen aanvraag gedaan? Negeer deze e-mail."
+  if (process.env.LOCAL_SANDBOX && (!localMailbox() || process.env.LOCAL_SANDBOX !== "1" || process.env.RAILWAY_ENVIRONMENT_ID)) throw new Invalid()
   if (localMailbox()) {
     if (!host.endsWith(".localhost")) throw new Invalid()
+    if (process.env.LOCAL_SANDBOX) {
+      const transport = nodemailer.createTransport({
+        host: "127.0.0.1", port: 11025, ignoreTLS: true,
+        connectionTimeout: 2000, greetingTimeout: 2000, socketTimeout: 3000,
+      })
+      await transport.sendMail({ from: "On-Storify <platform@example.test>", to, subject, text })
+      return
+    }
     const dir = process.env.LOCAL_MAIL_DIR || path.join(process.cwd(), ".local-mail")
     await mkdir(dir, { recursive: true, mode: 0o700 })
     await writeFile(
@@ -73,7 +82,7 @@ export async function invite(id: string, actor: string | null) {
       const job = await tx.provisioning_jobs.findFirst({
         where: { tenant_id: id, status: "succeeded", send_invitation: true },
       })
-      if (!job || (await tx.tenant_invitations.count({ where: { tenant_id: id } }))) return
+      if (!job || (await tx.tenant_invitations.count({ where: { tenant_id: id, revoked_at: null } }))) return
     }
     const route = await tx.tenant_domains.findFirst({
       where: { tenant_id: id, type: "subdomain", status: "active" },

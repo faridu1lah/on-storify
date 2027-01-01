@@ -2,6 +2,8 @@
 
 Van een schone checkout tot de eerste gepubliceerde webshop. Vervang overal `voorbeeld.nl` en de voorbeeldwaarden. Bewaar echte sleutels in een wachtwoordmanager. Eén Railway-service verwerkt aanvragen uit de bestaande platformdatabase. Je kunt dezelfde worker lokaal testen met Docker.
 
+Voor [lokale mail en gesimuleerde betalingen](FASE-12C.md) gebruik je Mailpit en de lokale betaalprovider. Laat LOCAL_SANDBOX weg bij externe deployments.
+
 ## 1. Repository en sleutels
 
 Gebruik een actuele Node.js 24 LTS met npm, Git en OpenSSL. Clone de private repository en voer alle opdrachten vanuit de hoofdmap uit.

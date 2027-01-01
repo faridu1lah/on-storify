@@ -1,5 +1,11 @@
 name: on-storify-dev
 services:
+  mailpit:
+    image: axllent/mailpit:v1.22.3
+    ports:
+      - "127.0.0.1:11025:1025"
+      - "127.0.0.1:18025:8025"
+    networks: [mailonly]
   db:
     image: postgres:17-alpine
     environment:
@@ -13,5 +19,8 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+networks:
+  mailonly:
+    internal: false
 volumes:
   localdata:

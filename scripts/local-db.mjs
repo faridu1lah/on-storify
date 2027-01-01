@@ -38,7 +38,7 @@ export async function setupLocal(action, confirmation) {
     compose(["down"])
     process.exit(0)
   }
-  compose(["up", "-d", "--wait", "db"])
+  compose(["up", "-d", "--wait", "db", "mailpit"])
   if (action === "up") process.exit(0)
   function sql(db, text) {
     return compose(

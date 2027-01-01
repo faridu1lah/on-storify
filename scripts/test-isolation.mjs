@@ -28,7 +28,8 @@ await once(portProbe,"listening")
 const port = portProbe.address().port
 portProbe.close()
 const mail=mkdtempSync(tmpdir()+"/storify-mail-")
-let app,platformApp
+let app,platformApp,sim
+import {simulator} from "./local-payments.mjs"
 
 async function temporary(label,role) {
   const name = "isolation_"+label+"_"+suffix
@@ -75,6 +76,7 @@ async function checkShop(shop) {
 }
 
 try {
+  sim=await simulator(port)
   const platform = await temporary("platform","platform_dev_reader")
   await deploy("platform", url(platform.name, "postgres"))
   await platform.db.query("GRANT SELECT ON storefront_routes TO platform_dev_reader")
@@ -109,10 +111,10 @@ try {
   const base="http://127.0.0.1:"+platformPort
   const internal=(body,auth=true)=>fetch(base+"/api/internal/domains",{method:"POST",headers:{origin:base,authorization:auth?"Bearer "+secret:"","content-type":"application/json"},body:JSON.stringify(body)})
   platformApp=spawn(process.execPath,["../../node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(platformPort)],{
-    cwd:"apps/platform",stdio:["ignore","pipe","pipe"],env:{PATH:process.env.PATH,HOME:process.env.HOME,PLATFORM_DOMAIN:"",DOMAIN_PROVIDER:"",VERCEL:"",NEXT_TELEMETRY_DISABLED:"1",LOCAL_MAIL_DIR:mail,TENANT_CREDENTIALS_KEY:key,LOCAL_STOREFRONT_PORT:String(port),DOMAIN_API_SECRET:secret,PLATFORM_DATABASE_URL:url(platform.name,"platform_dev_app")}
+    cwd:"apps/platform",stdio:["ignore","pipe","pipe"],env:{LOCAL_SANDBOX:"1",PATH:process.env.PATH,HOME:process.env.HOME,PLATFORM_DOMAIN:"",DOMAIN_PROVIDER:"",VERCEL:"",NEXT_TELEMETRY_DISABLED:"1",LOCAL_MAIL_DIR:mail,TENANT_CREDENTIALS_KEY:key,LOCAL_STOREFRONT_PORT:String(port),DOMAIN_API_SECRET:secret,PLATFORM_DATABASE_URL:url(platform.name,"platform_dev_app")}
   })
   app = spawn(process.execPath,["../../node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(port)],{
-    cwd:"apps/storefront",stdio:["ignore","pipe","pipe"],env:{PATH:process.env.PATH,HOME:process.env.HOME,PLATFORM_DOMAIN:"",DOMAIN_PROVIDER:"",VERCEL:"",NEXT_TELEMETRY_DISABLED:"1",
+    cwd:"apps/storefront",stdio:["ignore","pipe","pipe"],env:{LOCAL_SANDBOX:"1",PATH:process.env.PATH,HOME:process.env.HOME,PLATFORM_DOMAIN:"",DOMAIN_PROVIDER:"",VERCEL:"",NEXT_TELEMETRY_DISABLED:"1",
       DOMAIN_API_SECRET:secret,LOCAL_PLATFORM_PORT:String(platformPort),LOCAL_STOREFRONT_PORT:String(port),STOREFRONT_JWT_SECRET:randomBytes(32).toString("hex"),TENANT_CREDENTIALS_KEY:key,PLATFORM_DATABASE_READ_URL:platform.connection}
   })
   const logs=[]
@@ -121,7 +123,7 @@ try {
     if (app.exitCode!==null) throw Error("Next start failed")
     try { await call("unknown","/"); break } catch { await sleep(250) }
   }
-  const issue=async id=>assert.equal((await fetch(base+"/api/internal/onboarding",{method:"POST",headers:{origin:base,authorization:"Bearer "+secret,"content-type":"application/json"},body:JSON.stringify({operation:"invite",id})})).status,200)
+  const issue=async (id,expected=200)=>assert.equal((await fetch(base+"/api/internal/onboarding",{method:"POST",headers:{origin:base,authorization:"Bearer "+secret,"content-type":"application/json"},body:JSON.stringify({operation:"invite",id})})).status,expected)
   await testInstall({secret,platformPort,mail,issue,platform,admin,url,key,port,call,dbs,roles})
   const [a,b] = shops
   assert.equal((await call("alpha","/")).code,503)
@@ -203,7 +205,7 @@ try {
   await b.db.query("UPDATE shop_sessions SET expires_at=now()-interval '1 minute' WHERE id=$1",[sessionId])
   assert.equal(await me("beta",other),null)
   console.log("OK · identical user IDs, cookies, role, origin, expiry, revocation, verification and reset")
-  await testDomains({platform,call,login,a,b,port,internal})
+  await testDomains({sim,platform,call,login,a,b,port,internal})
   const {testRecovery}=await import("./test-recovery.mjs")
   await testRecovery(a,b,platform,mail)
   await a.status("suspended")
@@ -222,6 +224,7 @@ try {
   for(const value of [password,key,secret,platform.connection,email])assert.ok(!output.includes(value),"Sensitive test value in server logs")
   console.log("OK · setup, suspension, callback, archive and log checks")
 } finally {
+  sim?.server.close()
   if(platformApp && platformApp.exitCode===null){platformApp.kill("SIGTERM"); await once(platformApp,"exit")}
   if(app && app.exitCode===null){app.kill("SIGTERM"); await once(app,"exit")}
   for(const c of connections) await c.end()

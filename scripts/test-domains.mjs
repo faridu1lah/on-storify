@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { vercel } from "../apps/platform/lib/domain-provider.mjs"
 
-export async function testDomains({ platform, call, login, a, b, port, internal }) {
+export async function testDomains({ sim, platform, call, login, a, b, port, internal }) {
   const q = (sql, args) => platform.db.query(sql, args)
   await q("GRANT DELETE ON tenant_domains TO platform_dev_app")
   for (const s of [a, b])
@@ -24,6 +24,8 @@ export async function testDomains({ platform, call, login, a, b, port, internal 
   }
   const {accept}=await import("./acceptance.mjs")
   await accept(call,[[a,owner],[b,other]])
+  const {commerce}=await import("./test-commerce.mjs")
+  const finish=await commerce(call,[[a,owner],[b,other]],sim,port)
   const post = async (operation, fields = {}, second = false) =>
     (
       await call(second ? "beta" : "alpha", "/api/admin/domains", {
@@ -69,6 +71,7 @@ export async function testDomains({ platform, call, login, a, b, port, internal 
     assert.equal((await row()).status, status)
   }
   assert.equal(await post("primary", { domainId }), 303)
+  await finish()
   const alias = await call("alpha", "/shop/shirt?ref=a%20b&x=1")
   assert.equal(alias.code, 307)
   const redirected = new URL(alias.headers.location)

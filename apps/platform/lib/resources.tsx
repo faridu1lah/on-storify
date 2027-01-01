@@ -341,7 +341,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
             ) : i.expires_at < new Date() ? (
               "Verlopen"
             ) : localMailbox() ? (
-              <a key={i.id} target="_blank" rel="noreferrer" href={"/local-mail/" + i.id}>
+              <a key={i.id} target="_blank" rel="noreferrer" href={process.env.LOCAL_SANDBOX === "1" ? "http://127.0.0.1:18025/" : "/local-mail/" + i.id}>
                 Testmail openen ↗
               </a>
             ) : (
