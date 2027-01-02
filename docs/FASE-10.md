@@ -11,9 +11,9 @@ npm run dev
 
 Start in een tweede terminal `npm run dev:jobs`. Dit start de installatieworker en de controle op openstaande taken. Stop losse instanties van dev:install en dev:domains om overbodige controles te vermijden. Herstart de ontwikkelservers na het bijwerken van Prisma. Bij een schone checkout installeer je eerst de dependencies en voer je `npm run generate:storefront` uit.
 
-1. Open [Migraties](http://admin.localhost:3001/migraties) als superadmin. De lokale demo’s staan na setup op 0011. Kies **Controleren** of bij een oudere versie **Migreren**. Vernieuw het overzicht na enkele seconden.
+1. Open [Migraties](http://admin.localhost:3001/migrations) als superadmin. De lokale demo’s staan na setup op 0011. Kies **Controleren** of bij een oudere versie **Migreren**. Vernieuw het overzicht na enkele seconden.
 2. Bekijk bij een fout de stap en de melding. Herstel eerst de oorzaak en kies **Hervatten**. Bij een onderbroken worker volstaat een herstart. Een andere worker kan een actieve taak niet tegelijkertijd claimen.
-3. Bekijk [Achtergrondtaken](http://admin.localhost:3001/taken) voor onderhoud en installatie. Met `npm run jobs:once` verwerk je één keer de migratie- en onderhoudswachtrij.
+3. Bekijk [Achtergrondtaken](http://admin.localhost:3001/jobs) voor onderhoud en installatie. Met `npm run jobs:once` verwerk je één keer de migratie- en onderhoudswachtrij.
 
 ## Uitrol
 

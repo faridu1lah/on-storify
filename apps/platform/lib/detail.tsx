@@ -94,22 +94,22 @@ export function ShopForm({ shop }: { shop?: Shop }) {
       )}
       <div className="row">
         <button>{shop ? "Opslaan" : "Webshop aanvragen"}</button>
-        <Link href="/webshops">Annuleren</Link>
+        <Link href="/shops">Annuleren</Link>
       </div>
     </form>
   )
 }
 
 const tabs = {
-  overzicht: "Overzicht",
-  domeinen: "Domeinen",
+  overview: "Overzicht",
+  domains: "Domeinen",
   databases: "Database",
-  instellingen: "Instellingen",
-  activiteiten: "Activiteiten",
-  uitnodigingen: "Uitnodigingen",
-  functies: "Functies",
+  settings: "Instellingen",
+  activity: "Activiteiten",
+  invitations: "Uitnodigingen",
+  features: "Functies",
 }
-export async function Detail({ id, tab = "overzicht" }: { id: string; tab?: string }) {
+export async function Detail({ id, tab = "overview" }: { id: string; tab?: string }) {
   if (!z.uuid().safeParse(id).success || !Object.hasOwn(tabs, tab)) notFound()
   const shop = await db().tenants.findUnique({
     where: { id },
@@ -130,7 +130,7 @@ export async function Detail({ id, tab = "overzicht" }: { id: string; tab?: stri
   const archived = shop.status === "archived"
   return (
     <>
-      <Link href="/webshops">← Webshops</Link>
+      <Link href="/shops">← Webshops</Link>
       <Header title={shop.name}>
         {host && ["active", "setup"].includes(shop.status) && (
           <a className="button" href={url + "/admin"} target="_blank" rel="noreferrer">
@@ -143,13 +143,13 @@ export async function Detail({ id, tab = "overzicht" }: { id: string; tab?: stri
           <Link
             key={key}
             aria-current={key === tab ? "page" : undefined}
-            href={"/webshops/" + id + "/" + key}
+            href={"/shops/" + id + "/" + key}
           >
             {label}
           </Link>
         ))}
       </div>
-      {tab === "overzicht" && (
+      {tab === "overview" && (
         <>
           <Panel title="Registratie">
             <Table
@@ -172,7 +172,7 @@ export async function Detail({ id, tab = "overzicht" }: { id: string; tab?: stri
               ]}
             />
           </Panel>
-          {job && <Resources page="taken" id={id} />}
+          {job && <Resources page="jobs" id={id} />}
           {["active", "suspended"].includes(shop.status) && (
             <form action="/manage" method="post" className="panel pad row">
               <input type="hidden" name="id" value={id} />
@@ -207,16 +207,16 @@ export async function Detail({ id, tab = "overzicht" }: { id: string; tab?: stri
           )}
         </>
       )}
-      {tab === "instellingen" &&
+      {tab === "settings" &&
         (archived ? (
           <p>Gearchiveerde webshop</p>
         ) : (
           <>
-            <Link href={"/webshops/" + id + "/domeinen"}>Domeinen beheren →</Link>
+            <Link href={"/shops/" + id + "/domains"}>Domeinen beheren →</Link>
             <ShopForm shop={shop} />
           </>
         ))}
-      {tab === "functies" && (
+      {tab === "features" && (
         <form className="panel pad stack" method="post" action="/manage">
           <input type="hidden" name="id" value={id} />
           <h2>Functies</h2>
@@ -239,12 +239,12 @@ export async function Detail({ id, tab = "overzicht" }: { id: string; tab?: stri
           )}
         </form>
       )}
-      {tab === "activiteiten" && (
+      {tab === "activity" && (
         <Panel title="Activiteiten">
           <Actions id={id} />
         </Panel>
       )}
-      {["domeinen", "databases", "uitnodigingen"].includes(tab) && <Resources page={tab} id={id} />}
+      {["domains", "databases", "invitations"].includes(tab) && <Resources page={tab} id={id} />}
     </>
   )
 }

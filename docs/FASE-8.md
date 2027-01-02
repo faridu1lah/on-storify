@@ -11,8 +11,8 @@ npm run dev
 
 Start in een tweede terminal `npm run dev:install`. Herstart een al draaiende installatieworker om de nieuwe uitnodigingsstap te laden.
 
-1. Open [Superadmin](http://admin.localhost:3001/webshops/nieuw). Maak een nieuwe testwinkel met een unieke slug en een testadres zoals eigenaar@example.test. Kies **Uitnodiging na installatie**.
-2. Open [Uitnodigingen](http://admin.localhost:3001/uitnodigingen) nadat de winkel de status Inrichting heeft. Kies **Testmail openen** en open in Mailpit de nieuwste activatielink. Zonder automatische uitnodiging kies je eerst **Uitnodigen**. Met **Opnieuw versturen** vervallen eerdere links.
+1. Open [Superadmin](http://admin.localhost:3001/shops/new). Maak een nieuwe testwinkel met een unieke slug en een testadres zoals eigenaar@example.test. Kies **Uitnodiging na installatie**.
+2. Open [Uitnodigingen](http://admin.localhost:3001/invitations) nadat de winkel de status Inrichting heeft. Kies **Testmail openen** en open in Mailpit de nieuwste activatielink. Zonder automatische uitnodiging kies je eerst **Uitnodigen**. Met **Opnieuw versturen** vervallen eerdere links.
 3. Kies een wachtwoord van minimaal twaalf tekens. De eigenaar wordt aangemeld op het winkelsubdomein. De activatie werkt één keer en verloopt na 24 uur. Alleen de hash staat in de platformdatabase.
 4. Vul bedrijfsnaam, beschrijving, logo en kleuren in. Kies de taal, valuta, verzendlanden en een tarief per land. Kies voor een volledig lokale proef betaling bij levering. Geef contactadres en adres voor bestelmeldingen op. Kies vervolgens een homepage en controleer de navigatie.
 5. Met **Tussentijds opslaan** of de volgende stap bewaar je het concept per tenant. Na uitloggen log je weer in op het winkelsubdomein met het uitgenodigde adres en je eigen wachtwoord. Voor de slug atelier is dat [atelier.localhost:3000/login](http://atelier.localhost:3000/login).

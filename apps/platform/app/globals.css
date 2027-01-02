@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@theme {
+  --color-primary: #FB3163;
+  --color-primary-ink: #AC153D;
+}
+
 @layer base {
   body { @apply bg-zinc-100 font-sans text-[13px] leading-relaxed text-zinc-950 antialiased; }
   h1 { @apply text-2xl font-semibold tracking-tight; }
@@ -9,7 +14,7 @@
   label { @apply grid min-w-0 gap-1.5 font-medium; }
   input:not([type="checkbox"]), select { @apply h-10 w-full min-w-0 rounded-xl border border-zinc-200 bg-white px-3 font-normal; }
   input[type="checkbox"] { @apply size-4 accent-zinc-950; }
-  :focus-visible { @apply outline-2 outline-offset-1 outline-violet-500; }
+  :focus-visible { @apply outline-2 outline-offset-1 outline-primary; }
   td a:hover, section a:not(.button):hover, footer a:hover { @apply underline; }
   footer { @apply flex flex-wrap items-center gap-4 px-6 py-4 text-xs text-zinc-500; }
   footer span { @apply mr-auto; }

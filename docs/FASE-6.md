@@ -15,8 +15,8 @@ Wacht totdat de storefront op poort 3000 en de platformapp op 3001 klaar zijn. S
 npm run dev:install
 ```
 
-1. Vraag in [Superadmin](http://admin.localhost:3001/webshops/nieuw) een testwinkel aan, bijvoorbeeld met subdomein `atelier`. Gebruik een unieke slug. Laat voorbeeldproducten uit voor een lege catalogus.
-2. Vernieuw [Achtergrondtaken](http://admin.localhost:3001/taken) of de webshopdetails om voortgang, pogingen, tijdstippen en eventuele fouten te zien. De worker controleert standaard na vijf seconden en bij een lege wachtrij na maximaal veertig seconden. Zie [Railway en monitoring](OPZET.md#5-worker-voor-automatische-installaties).
+1. Vraag in [Superadmin](http://admin.localhost:3001/shops/new) een testwinkel aan, bijvoorbeeld met subdomein `atelier`. Gebruik een unieke slug. Laat voorbeeldproducten uit voor een lege catalogus.
+2. Vernieuw [Achtergrondtaken](http://admin.localhost:3001/jobs) of de webshopdetails om voortgang, pogingen, tijdstippen en eventuele fouten te zien. De worker controleert standaard na vijf seconden en bij een lege wachtrij na maximaal veertig seconden. Zie [Railway en monitoring](OPZET.md#5-worker-voor-automatische-installaties).
 3. Bij status **Inrichting** opent [de winkellogin](http://atelier.localhost:3000/login). De storefront en checkout geven tijdens de inrichting opzettelijk HTTP 503. Er is nog geen winkelbeheerder. Het eigen klantdomein kan nu apart worden geverifieerd via [fase 7](FASE-7.md). Na installatie verwerkt de worker de [uitnodigingskeuze](FASE-8.md).
 4. Stop de verwerking met Ctrl+C. Een handmatig aangevraagde winkel en de bijbehorende database blijven bestaan. Archiveer alleen testaanvragen. Archiveren wist geen database.
 

@@ -65,7 +65,7 @@ export async function POST(request: Request) {
         if (updated.count !== 1) throw new Invalid()
         await audit(tx, actor, "Onderhoud hervat", job, task.tenant_id ?? undefined)
       })
-      return go("/taken?saved=1")
+      return go("/jobs?saved=1")
     }
     if (action === "migrate" || action === "retryMigration") {
       const id = z.uuid().parse(form.get("id"))
@@ -102,23 +102,23 @@ export async function POST(request: Request) {
         }
         await audit(tx, actor, action === "migrate" ? "Migratie gepland" : "Migratie hervat", version, id)
       })
-      return go("/migraties?saved=1")
+      return go("/migrations?saved=1")
     }
     if (action === "invite") {
       const id = z.uuid().parse(form.get("id"))
       try {
         await invite(id, actor)
       } catch {
-        return go("/webshops/" + id + "/uitnodigingen?error=invite")
+        return go("/shops/" + id + "/invitations?error=invite")
       }
-      return go("/webshops/" + id + "/uitnodigingen?saved=1")
+      return go("/shops/" + id + "/invitations?saved=1")
     }
     if (action === "domain") {
       await domains(Object.fromEntries(form), { admin: actor })
-      return go("/webshops/" + z.uuid().parse(form.get("id")) + "/domeinen?saved=1")
+      return go("/shops/" + z.uuid().parse(form.get("id")) + "/domains?saved=1")
     }
     const id = await db().$transaction((tx) => change(tx, actor, form))
-    return go("/webshops/" + id + "?saved=1")
+    return go("/shops/" + id + "?saved=1")
   } catch (error) {
     const code =
       error instanceof z.ZodError || error instanceof Invalid
@@ -130,10 +130,10 @@ export async function POST(request: Request) {
     const id = z.uuid().safeParse(form.get("id"))
     return go(
       (action === "create"
-        ? "/webshops/nieuw"
+        ? "/shops/new"
         : id.success
-          ? "/webshops/" + id.data + (action === "domain" ? "/domeinen" : "")
-          : "/webshops") +
+          ? "/shops/" + id.data + (action === "domain" ? "/domains" : "")
+          : "/shops") +
         "?error=" +
         code,
     )

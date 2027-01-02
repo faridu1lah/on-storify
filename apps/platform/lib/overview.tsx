@@ -38,10 +38,10 @@ export async function Dashboard() {
   const total = counts.reduce((sum, c) => sum + c._count, 0)
   const count = (key: string) => counts.find((c) => c.status === key)?._count ?? 0
   const cards = [
-    ["Webshops", total, Store, "/webshops", "bg-violet-50 text-violet-700"],
-    ["Actief", count("active"), CircleCheck, "/webshops?status=active", "bg-emerald-50 text-emerald-700"],
-    ["Domeincontroles", domains, Globe, "/verificaties", "bg-sky-50 text-sky-700"],
-    ["Mislukte installaties", failed, CircleAlert, "/taken", "bg-rose-50 text-rose-700"],
+    ["Webshops", total, Store, "/shops", "bg-primary/10 text-primary-ink"],
+    ["Actief", count("active"), CircleCheck, "/shops?status=active", "bg-emerald-50 text-emerald-700"],
+    ["Domeincontroles", domains, Globe, "/verifications", "bg-sky-50 text-sky-700"],
+    ["Mislukte installaties", failed, CircleAlert, "/jobs", "bg-rose-50 text-rose-700"],
   ] as const
   return (
     <>
@@ -50,13 +50,13 @@ export async function Dashboard() {
       </Header>
       <Metrics cards={cards} />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Webshops per status" href="/webshops">
+        <Panel title="Webshops per status" href="/shops">
           <div className="grid gap-3 p-5">
             {Object.entries(statuses).map(([key, label]) => (
-              <Link className="grid grid-cols-[7rem_1fr_2rem] items-center gap-3" key={key} href={"/webshops?status=" + key}>
+              <Link className="grid grid-cols-[7rem_1fr_2rem] items-center gap-3" key={key} href={"/shops?status=" + key}>
                 {label}
                 <span className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
-                  <span className="block h-full rounded-full bg-violet-400" style={{ width: (100 * count(key)) / (total || 1) + "%" }} />
+                  <span className="block h-full rounded-full bg-primary" style={{ width: (100 * count(key)) / (total || 1) + "%" }} />
                 </span>
                 <strong>{count(key)}</strong>
               </Link>
@@ -70,13 +70,13 @@ export async function Dashboard() {
               {updates} {updates === 1 ? "database heeft" : "databases hebben"} een update nodig
             </h2>
             <p>Controleer de schemaversie en de laatste migratie per webshop.</p>
-            <Link className="button secondary" href="/migraties">
+            <Link className="button secondary" href="/migrations">
               Bekijk migraties →
             </Link>
           </div>
         </Panel>
       </div>
-      <Panel title="Recente activiteiten" href="/activiteiten">
+      <Panel title="Recente activiteiten" href="/activity">
         <Actions limit={6} />
       </Panel>
     </>
@@ -132,17 +132,17 @@ export async function Shops({ filters }: { filters: Record<string, string> }) {
     },
   })
   const href = (n: number) =>
-    "/webshops?" + new URLSearchParams({ q, status: status ?? "", sort: sort ?? "", page: String(n) })
+    "/shops?" + new URLSearchParams({ q, status: status ?? "", sort: sort ?? "", page: String(n) })
   return (
     <>
       <Header title="Webshops" description="Beheer winkels, domeinen en installatiestatus.">
         <Add />
       </Header>
       <Metrics cards={[
-        ["Alle webshops", counts.reduce((sum, row) => sum + row._count, 0), Store, "/webshops", "bg-violet-50 text-violet-700"],
-        ["Actief", count("active"), CircleCheck, "/webshops?status=active", "bg-emerald-50 text-emerald-700"],
-        ["Inrichting", count("setup"), Globe, "/webshops?status=setup", "bg-sky-50 text-sky-700"],
-        ["Geblokkeerd", count("suspended"), CircleAlert, "/webshops?status=suspended", "bg-rose-50 text-rose-700"],
+        ["Alle webshops", counts.reduce((sum, row) => sum + row._count, 0), Store, "/shops", "bg-primary/10 text-primary-ink"],
+        ["Actief", count("active"), CircleCheck, "/shops?status=active", "bg-emerald-50 text-emerald-700"],
+        ["Inrichting", count("setup"), Globe, "/shops?status=setup", "bg-sky-50 text-sky-700"],
+        ["Geblokkeerd", count("suspended"), CircleAlert, "/shops?status=suspended", "bg-rose-50 text-rose-700"],
       ]} />
       <section className="panel">
         <form className="flex flex-wrap items-center gap-3 px-5 pt-5 pb-2 sm:[&_select]:w-auto">
@@ -169,20 +169,20 @@ export async function Shops({ filters }: { filters: Record<string, string> }) {
             <option value="status">Status</option>
           </select>
           <button>Filteren</button>
-          <Link href="/webshops">Wissen</Link>
+          <Link href="/shops">Wissen</Link>
         </form>
         <Table
           cols={["Webshop", "Domein", "Schema", "Status", "Details"]}
           empty="Geen webshops gevonden"
           rows={shops.map((s) => [
-            <Link className="flex items-center gap-3" key="shop" href={"/webshops/" + s.id}>
-              <span className="grid size-8 place-items-center rounded-full bg-violet-50 text-violet-700">{s.name.slice(0, 1).toUpperCase()}</span>
+            <Link className="flex items-center gap-3" key="shop" href={"/shops/" + s.id}>
+              <span className="grid size-8 place-items-center rounded-full bg-primary/10 text-primary-ink">{s.name.slice(0, 1).toUpperCase()}</span>
               <span>{s.name}<small>{s.owner_email}</small></span>
             </Link>,
             s.tenant_domains[0]?.hostname ?? "—",
             s.tenant_databases[0]?.schema_version ?? "—",
             <Badge key="state" value={s.status} />,
-            <Link key="go" href={"/webshops/" + s.id}>
+            <Link key="go" href={"/shops/" + s.id}>
               Open →
             </Link>,
           ])}

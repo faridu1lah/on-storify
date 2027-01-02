@@ -179,7 +179,7 @@ Controleer dat beide hosts verschillen en dat de winkelhost bij de opgegeven bra
 
 Start Docker Desktop. Gebruik vanuit de hoofdmap één terminal voor `npm run db:seed` gevolgd door `npm run dev` en een tweede voor `npm run worker:local`. Deze opdracht kiest de lokale Docker-configuratie. Laat geen andere installatieworker meelopen. Gebruik `npm run admin:local` als je nog geen lokale beheerder hebt.
 
-Vraag op http://admin.localhost:3001/webshops/nieuw een testwinkel aan. Controleer **Achtergrondtaken** en **Uitnodigingen → Testmail openen**. Stop met Ctrl+C. Voor de geautomatiseerde tests gebruik je `npm run test:worker` voor de planningslogica en `npm run test:local` voor de volledige suite inclusief Docker, installatie en onboarding. De lokale suite vereist ook de lokale PostgreSQL 17-image uit de [Neon-handleiding](NEON-PLATFORM.md).
+Vraag op http://admin.localhost:3001/shops/new een testwinkel aan. Controleer **Achtergrondtaken** en **Uitnodigingen → Testmail openen**. Stop met Ctrl+C. Voor de geautomatiseerde tests gebruik je `npm run test:worker` voor de planningslogica en `npm run test:local` voor de volledige suite inclusief Docker, installatie en onboarding. De lokale suite vereist ook de lokale PostgreSQL 17-image uit de [Neon-handleiding](NEON-PLATFORM.md).
 
 ### Railway aansluiten bij de eerste externe test
 

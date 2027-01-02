@@ -15,7 +15,7 @@ Open voor automatische controles een tweede terminal en draai `npm run dev:domai
 
 ## Zelf testen met Testshop demo
 
-1. Open [Superadmin](http://admin.localhost:3001/webshops) en kies Testshop demo → Instellingen → Domeinen beheren. Je kunt ook het tabblad Domeinen gebruiken.
+1. Open [Superadmin](http://admin.localhost:3001/shops) en kies Testshop demo → Instellingen → Domeinen beheren. Je kunt ook het tabblad Domeinen gebruiken.
 2. Voeg `winkel.demo.localhost` toe. Voeg `www.winkel.demo.localhost` alleen toe als je ook die host wilt testen. Elke naam heeft een eigen bewijs en status. Gebruik lokaal uitsluitend klantdomeinen die eindigen op `.demo.localhost`. Het gewone winkelsubdomein blijft bereikbaar.
 3. Plak alleen de getoonde willekeurige TXT-waarde in het veld. Kies **TXT simuleren**, daarna **DNS simuleren** en **HTTPS simuleren**. Vernieuw de pagina om de laatste automatische controle te zien. Je browser gebruikt lokaal HTTP. De simulatie wijzigt geen DNS en verstrekt geen certificaat.
 4. Maak het actieve domein primair. Open [de oude winkel-URL](http://testshop.localhost:3000/shop?ref=demo). Controleer het nieuwe adres, pad en de query. Controleer ook [de sitemap](http://winkel.demo.localhost:3000/sitemap.xml). Bij een andere host moet je opnieuw inloggen.

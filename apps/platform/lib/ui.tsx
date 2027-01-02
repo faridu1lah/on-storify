@@ -1,8 +1,8 @@
 import { MobileControl } from "./mobile-controls"
+import Image from "next/image"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import {
-  Layers,
   Search,
   ChevronRight,
   LayoutDashboard,
@@ -28,34 +28,34 @@ const groups = [
     "Beheer",
     [
       ["", "Dashboard", LayoutDashboard],
-      ["webshops", "Webshops", Store],
-      ["uitnodigingen", "Uitnodigingen", Mail],
-      ["domeinen", "Domeinen", Globe],
-      ["verificaties", "Verificaties", ShieldCheck],
+      ["shops", "Webshops", Store],
+      ["invitations", "Uitnodigingen", Mail],
+      ["domains", "Domeinen", Globe],
+      ["verifications", "Verificaties", ShieldCheck],
     ],
   ],
   [
     "Infrastructuur",
     [
       ["databases", "Databases", Database],
-      ["migraties", "Migraties", ArrowUpCircle],
-      ["taken", "Achtergrondtaken", ListChecks],
-      ["systeem", "Systeemstatus", Activity],
+      ["migrations", "Migraties", ArrowUpCircle],
+      ["jobs", "Achtergrondtaken", ListChecks],
+      ["system", "Systeemstatus", Activity],
     ],
   ],
   [
     "Platform",
     [
-      ["gebruikers", "Platformgebruikers", Users],
-      ["activiteiten", "Activiteiten", History],
-      ["instellingen", "Instellingen", Settings],
+      ["users", "Platformgebruikers", Users],
+      ["activity", "Activiteiten", History],
+      ["settings", "Instellingen", Settings],
     ],
   ],
 ] as const
 function Logo() {
   return (
-    <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-violet-500 shadow-xs">
-      <Layers size={23} />
+    <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white shadow-xs">
+      <Image unoptimized src="/on-storify.png" alt="" width={38} height={34} priority />
     </span>
   )
 }
@@ -107,7 +107,7 @@ export function Toolbar({ page, email }: { page: string; email: string }) {
     <div className="sticky top-0 z-20 -my-3 flex flex-wrap items-center gap-3 bg-zinc-100 py-3">
       <div className="flex w-full items-center gap-2 xl:hidden">
         <Link href="/" aria-label="On-Storify" className="mr-auto shrink-0"><Logo /></Link>
-        <form action="/webshops" role="search" className="relative w-11 min-w-0 max-w-96 transition-[width] duration-200 focus-within:w-full motion-reduce:transition-none">
+        <form action="/shops" role="search" className="relative w-11 min-w-0 max-w-96 transition-[width] duration-200 focus-within:w-full motion-reduce:transition-none">
           <input
             type="search"
             name="q"
@@ -130,12 +130,12 @@ export function Toolbar({ page, email }: { page: string; email: string }) {
         <Link href="/" className="font-medium text-zinc-900">On-Storify</Link>
         <ChevronRight size={14} /> {current?.[1]}
       </div>
-      <form action="/webshops" role="search" className="relative hidden w-80 xl:block">
+      <form action="/shops" role="search" className="relative hidden w-80 xl:block">
         <Search className="absolute top-3 left-4 text-zinc-500" size={16} />
         <input type="search" name="q" aria-label="Webshops zoeken" placeholder="Webshops zoeken…" className="h-10 rounded-full border-transparent pl-10" />
       </form>
       <div title={email} className="hidden items-center gap-2 rounded-full bg-white p-1 pr-4 xl:flex">
-        <span className="grid size-8 place-items-center rounded-full bg-violet-100 font-semibold text-violet-800">{email[0].toUpperCase()}</span>
+        <span className="grid size-8 place-items-center rounded-full bg-primary/15 font-semibold text-primary-ink">{email[0].toUpperCase()}</span>
         <div className="hidden sm:block">
           <strong className="block max-w-40 truncate text-xs">{email}</strong>
           <small>Superadmin</small>
@@ -158,7 +158,7 @@ export function Header({ title, children, description }: { title: string; childr
 }
 export function Add() {
   return (
-    <Link className="button" href="/webshops/nieuw">
+    <Link className="button" href="/shops/new">
       <Plus size={17} />
       Nieuwe webshop
     </Link>

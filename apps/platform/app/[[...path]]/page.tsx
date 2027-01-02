@@ -19,7 +19,7 @@ export default async function Page({
   const filters: Record<string, string> = {}
   for (const [key, value] of Object.entries(await searchParams))
     if (typeof value === "string") filters[key] = value
-  if (path.length > 3 || (page !== "webshops" && id) || (id === "nieuw" && tab)) notFound()
+  if (path.length > 3 || (page !== "shops" && id) || (id === "new" && tab)) notFound()
   return (
     <div className="px-3 py-4 sm:px-6 xl:grid xl:grid-cols-[3.5rem_minmax(0,1fr)] xl:gap-6 xl:py-6">
       <Sidebar page={page} />
@@ -39,14 +39,14 @@ export default async function Page({
         {filters.saved === "1" && <p role="status">Wijzigingen opgeslagen.</p>}
         {!page ? (
           <Dashboard />
-        ) : page !== "webshops" ? (
+        ) : page !== "shops" ? (
           <>
             <Header title={title(page)} />
             <Resources page={page} />
           </>
         ) : !id ? (
           <Shops filters={filters} />
-        ) : id === "nieuw" ? (
+        ) : id === "new" ? (
           <>
             <Header title="Nieuwe webshop" />
             <ShopForm />

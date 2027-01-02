@@ -150,7 +150,7 @@ try {
     assert.ok(!res.body.includes(encrypted))
   }
   await check("/", "Webshops per status")
-  await check("/webshops/nieuw", "Webshop aanvragen")
+  await check("/shops/new", "Webshop aanvragen")
   const shop = {
     action: "create",
     name: "Testwinkel",
@@ -175,7 +175,7 @@ try {
     assert.match(await post({ ...shop, ...invalid }), /error=invalid/)
   }
   const result = await post(shop)
-  assert.match(result, /^\/webshops\/[a-f0-9-]+\?saved=1$/)
+  assert.match(result, /^\/shops\/[a-f0-9-]+\?saved=1$/)
   const path = result.split("?")[0],
     id = path.split("/")[2]
   for (const fields of [
@@ -193,38 +193,48 @@ try {
   await db.query(
     "INSERT INTO provisioning_steps(job_id,step,status,started_at,attempts,safe_error) SELECT id,'Bereikbaarheid','failed',now(),3,'Controleer de storefront en het subdomein.' FROM provisioning_jobs",
   )
-  await check("/taken", "Controleer de storefront en het subdomein.")
+  await check("/jobs", "Controleer de storefront en het subdomein.")
+  for (const [oldPath, newPath] of [
+    ["/webshops/nieuw", "/shops/new"],
+    ["/webshops?status=active", "/shops?status=active"],
+    ["/webshops/" + id + "/domeinen", path + "/domains"],
+    ["/taken", "/jobs"],
+  ]) {
+    const moved = await call(oldPath)
+    assert.equal(moved.status, 308)
+    assert.equal(moved.location, newPath)
+  }
   await check(path, "Bereikbaarheid")
   for (const page of [
-    "webshops",
-    "domeinen",
-    "verificaties",
+    "shops",
+    "domains",
+    "verifications",
     "databases",
-    "migraties",
-    "taken",
-    "systeem",
-    "gebruikers",
-    "activiteiten",
-    "instellingen",
-    "uitnodigingen",
+    "migrations",
+    "jobs",
+    "system",
+    "users",
+    "activity",
+    "settings",
+    "invitations",
   ])
     await check("/" + page, "Superadmin")
   for (const tab of [
-    "overzicht",
-    "domeinen",
+    "overview",
+    "domains",
     "databases",
-    "instellingen",
-    "activiteiten",
-    "uitnodigingen",
-    "functies",
+    "settings",
+    "activity",
+    "invitations",
+    "features",
   ])
     await check(path + "/" + tab, "Testwinkel")
   await db.query(
     "INSERT INTO tenants(name,slug,owner_email) SELECT 'Demo'||n,'demo'||n,'demo@example.test' FROM generate_series(1,11)n",
   )
-  await check("/webshops?sort=name&page=2", "pagina 2 van 2")
-  await check("/webshops?q=winkel.example.test&status=pending", "Testwinkel")
-  await check("/webshops?q=winkel&status=active", "Geen webshops gevonden")
+  await check("/shops?sort=name&page=2", "pagina 2 van 2")
+  await check("/shops?q=winkel.example.test&status=pending", "Testwinkel")
+  await check("/shops?q=winkel&status=active", "Geen webshops gevonden")
   assert.match(await post({ id, action: "active" }), /error=invalid/)
   assert.equal(await post({ ...shop, id, action: "edit", name: "Aangepast" }), result)
   assert.equal(await post({ id, action: "features", reviews: "on" }), result)
@@ -235,12 +245,12 @@ try {
     [id],
   )
   for (let n = 0; n < 2; n++) {
-    assert.equal(await post({ action: "invite", id }), path + "/uitnodigingen?saved=1")
-    await check(path + "/uitnodigingen", "Opnieuw versturen")
+    assert.equal(await post({ action: "invite", id }), path + "/invitations?saved=1")
+    await check(path + "/invitations", "Opnieuw versturen")
   }
   const invites = (await db.query("SELECT * FROM tenant_invitations ORDER BY created_at")).rows
   assert.equal(invites.length, 2)
-  await check(path + "/uitnodigingen", "Testmail openen")
+  await check(path + "/invitations", "Testmail openen")
   await check("/local-mail/" + invites[1].id, "Webshop activeren")
   assert.ok(
     invites[0].revoked_at && !invites[1].revoked_at && invites[0].token_hash !== invites[1].token_hash,
@@ -255,7 +265,7 @@ try {
     "INSERT INTO tenant_databases(tenant_id,provider,project_id,branch_id,database_name,database_role,encrypted_connection_url,schema_version,status) VALUES($1,'docker','test','local','testshop','testrole','fixture','0010','active')",
     [id],
   )
-  assert.equal(await post({ action: "migrate", id }), "/migraties?saved=1")
+  assert.equal(await post({ action: "migrate", id }), "/migrations?saved=1")
   assert.match(await post({ action: "migrate", id }), /error=invalid/)
   const run = (
     await db.query(
@@ -263,9 +273,9 @@ try {
       [id],
     )
   ).rows[0].id
-  await check("/migraties", "Hervatten")
-  await check("/migraties", "Testfout")
-  assert.equal(await post({ action: "retryMigration", id, run }), "/migraties?saved=1")
+  await check("/migrations", "Hervatten")
+  await check("/migrations", "Testfout")
+  assert.equal(await post({ action: "retryMigration", id, run }), "/migrations?saved=1")
   assert.equal(
     (await db.query("SELECT status FROM migration_runs WHERE id=$1", [run])).rows[0].status,
     "pending",
@@ -276,11 +286,11 @@ try {
       [id],
     )
   ).rows[0].id
-  await check("/taken", "Winkelmail")
-  await check("/taken","Wacht op de eerste onderhoudsronde")
+  await check("/jobs", "Winkelmail")
+  await check("/jobs","Wacht op de eerste onderhoudsronde")
   await db.query("INSERT INTO platform_settings(key,value,updated_at) VALUES('worker:maintenance','{}',now()-interval '6 minutes')")
-  await check("/taken","Al vijf minuten geen voltooide ronde")
-  assert.equal(await post({ action: "retryMaintenance", job: maintenance }), "/taken?saved=1")
+  await check("/jobs","Al vijf minuten geen voltooide ronde")
+  assert.equal(await post({ action: "retryMaintenance", job: maintenance }), "/jobs?saved=1")
   assert.match(await post({ action: "retryMaintenance", job: maintenance }), /error=invalid/)
   assert.equal(
     (await db.query("SELECT FROM audit_logs WHERE action='Onderhoud hervat' AND tenant_id=$1", [id]))
@@ -292,7 +302,7 @@ try {
     assert.equal((await db.query("SELECT status FROM tenants WHERE id=$1", [id])).rows[0].status, action)
   }
   const domainPost = async (operation, fields = {}) =>
-    assert.equal(await post({ action: "domain", id, operation, ...fields }), path + "/domeinen?saved=1")
+    assert.equal(await post({ action: "domain", id, operation, ...fields }), path + "/domains?saved=1")
   await db.query(
     "UPDATE tenant_domains SET status='active',is_primary=true,verified_at=now() WHERE tenant_id=$1 AND type='subdomain'",
     [id],
@@ -301,7 +311,7 @@ try {
   const [{ id: domainId, verification_data }] = (
     await db.query("SELECT id,verification_data FROM tenant_domains WHERE hostname='super.demo.localhost'")
   ).rows
-  await check(path + "/domeinen", "TXT simuleren")
+  await check(path + "/domains", "TXT simuleren")
   for (const operation of ["txt", "dns", "ssl", "primary", "remove"])
     await domainPost(operation, { domainId, value: verification_data.token })
   assert.equal(

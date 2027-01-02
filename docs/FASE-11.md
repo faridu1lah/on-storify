@@ -35,7 +35,7 @@ De test controleert de serverlogs op bekende testwaarden en de browserbestanden 
 
 ## Dagelijkse archieven
 
-Start `npm run dev:jobs` naast `npm run dev` volgens [fase 10](FASE-10.md). De worker maakt per dag een aparte export van platform_dev en elke actieve lokale winkeldatabase in inrichting of gebruik. Controleer de resultaten in [Achtergrondtaken](http://admin.localhost:3001/taken). Bij stilstand worden geen archieven gemaakt.
+Start `npm run dev:jobs` naast `npm run dev` volgens [fase 10](FASE-10.md). De worker maakt per dag een aparte export van platform_dev en elke actieve lokale winkeldatabase in inrichting of gebruik. Controleer de resultaten in [Achtergrondtaken](http://admin.localhost:3001/jobs). Bij stilstand worden geen archieven gemaakt.
 
 De winkelbestanden staan in uploaded_images en zitten in dezelfde consistente database-export. De platformexport bevat de registraties. Configuratiebestanden, externe objectopslag, lokale testpost en sleutels vallen buiten deze database-exports. Bewaar configuratie en sleutels apart voor herstel op een andere machine.
 

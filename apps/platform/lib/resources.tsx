@@ -8,16 +8,16 @@ import { db } from "./db"
 import { domain, version } from "./shops"
 
 const titles: Record<string, string> = {
-  uitnodigingen: "Uitnodigingen",
-  domeinen: "Domeinen",
-  verificaties: "Openstaande verificaties",
+  invitations: "Uitnodigingen",
+  domains: "Domeinen",
+  verifications: "Openstaande verificaties",
   databases: "Databases",
-  migraties: "Migraties",
-  taken: "Achtergrondtaken",
-  systeem: "Systeemstatus",
-  gebruikers: "Platformgebruikers",
-  activiteiten: "Activiteiten",
-  instellingen: "Instellingen",
+  migrations: "Migraties",
+  jobs: "Achtergrondtaken",
+  system: "Systeemstatus",
+  users: "Platformgebruikers",
+  activity: "Activiteiten",
+  settings: "Instellingen",
 }
 export function title(page: string) {
   if (!Object.hasOwn(titles, page)) notFound()
@@ -28,12 +28,12 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
   const where = { tenant_id: id }
   const client = db()
   const heading = title(page)
-  if (page === "activiteiten") return <Actions />
-  if (page === "instellingen")
+  if (page === "activity") return <Actions />
+  if (page === "settings")
     return (
       <section className="panel pad">
         <h2>{domain}</h2>
-        <Link href="/domeinen">Domeinen beheren →</Link>
+        <Link href="/domains">Domeinen beheren →</Link>
         <p>Sessies verlopen na acht uur. Intrekken meldt je op alle apparaten af.</p>
         <form method="post" action="/manage">
           <button name="action" value="revoke">
@@ -42,7 +42,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
         </form>
       </section>
     )
-  if (page === "systeem")
+  if (page === "system")
     return (
       <Panel title="Platformdatabase">
         <p className="pad">
@@ -50,7 +50,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
         </p>
       </Panel>
     )
-  if (page === "gebruikers") {
+  if (page === "users") {
     const users = await client.platform_users.findMany({
       select: { email: true, role: true, disabled_at: true },
     })
@@ -61,7 +61,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
       />
     )
   }
-  if (page === "domeinen" || page === "verificaties") {
+  if (page === "domains" || page === "verifications") {
     if (id)
       return (
         <DomainPanel
@@ -72,7 +72,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
       )
     const domains = await client.tenant_domains.findMany({
       where:
-        page === "domeinen"
+        page === "domains"
           ? where
           : { ...where, status: { notIn: ["active", "disabled"] }, tenants: { status: { not: "archived" } } },
       include: tenant,
@@ -83,7 +83,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
         cols={["Webshop", "Domein", "Type", "Status", "Geverifieerd"]}
         rows={domains.map((d) => [
           d.tenants.name,
-          <Link key={d.id} href={"/webshops/" + d.tenant_id + "/domeinen"}>
+          <Link key={d.id} href={"/shops/" + d.tenant_id + "/domains"}>
             {d.hostname}
           </Link>,
           d.type,
@@ -93,7 +93,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
       />
     )
   }
-  if (page === "databases" || page === "migraties") {
+  if (page === "databases" || page === "migrations") {
     const databases = await client.tenant_databases.findMany({
       where,
       select: {
@@ -147,7 +147,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
             ])}
           />
         </Panel>
-        {page === "migraties" && (
+        {page === "migrations" && (
           <Panel title="Laatste uitvoeringen">
             <Table
               cols={["Webshop", "Versie", "Status", "Stap", "Pogingen", "Start", "Einde", "Melding"]}
@@ -172,7 +172,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
     include: { ...tenant, provisioning_steps: { orderBy: { started_at: "asc" } } },
     orderBy: { created_at: "desc" },
   })
-  if (page === "taken") {
+  if (page === "jobs") {
     const [{ heartbeat, stalled, behind }] = await client.$queryRaw<
       { heartbeat: Date | null; stalled: boolean; behind: number }[]
     >`
@@ -199,7 +199,7 @@ export async function Resources({ page, id }: { page: string; id?: string }) {
             <Table
               cols={["Webshop", "Status", "Voorbeelden", "Uitnodiging", "Aangevraagd", "Melding"]}
               rows={jobs.map((j) => [
-                <Link key={j.id} href={"/webshops/" + j.tenant_id}>
+                <Link key={j.id} href={"/shops/" + j.tenant_id}>
                   {j.tenants.name}
                 </Link>,
                 <Badge key="state" value={j.status} />,
