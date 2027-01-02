@@ -1,3 +1,4 @@
+import { MobileControl } from "./mobile-controls"
 import Link from "next/link"
 import type { ReactNode } from "react"
 import {
@@ -63,29 +64,35 @@ export function Brand() {
   return <div className="mb-6 flex items-center justify-center gap-3 text-lg font-semibold"><Logo /> On-Storify</div>
 }
 
+function Navigation({ page }: { page: string }) {
+  return (
+    <nav aria-label="Platform" className="flex flex-col gap-1 xl:flex-none xl:rounded-full xl:bg-white xl:p-1.5 xl:shadow-xs">
+      {groups.map(([group, items]) => (
+        <div key={group} className="flex flex-col gap-0.5">
+          {items.map(([path, name, Icon]) => (
+            <Link
+              aria-current={page === path ? "page" : undefined}
+              title={name}
+              key={path}
+              href={"/" + path}
+              className="flex h-11 items-center gap-3 rounded-xl xl:justify-center xl:rounded-full px-3 text-zinc-500 transition hover:bg-zinc-100 aria-[current=page]:bg-black aria-[current=page]:text-white aria-[current=page]:hover:bg-black xl:size-10 xl:p-0"
+            >
+              <Icon size={18} />
+              <span className="whitespace-nowrap xl:sr-only">{name}</span>
+            </Link>
+          ))}
+        </div>
+      ))}
+    </nav>
+  )
+}
+
 export function Sidebar({ page }: { page: string }) {
   return (
-    <aside className="mb-4 flex items-center gap-3 lg:sticky lg:top-4 lg:mb-0 lg:h-[calc(100dvh-2rem)] lg:flex-col lg:gap-4 lg:overflow-y-auto">
+    <aside className="sticky top-4 hidden h-[calc(100dvh-2rem)] flex-col items-center gap-4 overflow-y-auto xl:flex">
       <Link href="/" aria-label="On-Storify"><Logo /></Link>
-      <nav aria-label="Platform" className="flex min-w-0 gap-1 overflow-auto rounded-full bg-white p-1.5 shadow-xs lg:flex-none lg:flex-col">
-        {groups.map(([group, items]) => (
-          <div key={group} className="flex gap-0.5 lg:flex-col">
-            {items.map(([path, name, Icon]) => (
-              <Link
-                aria-current={page === path ? "page" : undefined}
-                title={name}
-                key={path}
-                href={"/" + path}
-                className="flex h-10 items-center justify-center gap-2 rounded-full px-3 text-zinc-500 transition hover:bg-zinc-100 aria-current:bg-zinc-950 aria-current:text-white lg:size-10 lg:p-0"
-              >
-                <Icon size={18} />
-                <span className="whitespace-nowrap lg:sr-only">{name}</span>
-              </Link>
-            ))}
-          </div>
-        ))}
-      </nav>
-      <form className="lg:mt-auto" method="post" action="/manage">
+      <Navigation page={page} />
+      <form className="mt-auto" method="post" action="/manage">
         <button className="size-11 bg-white p-0 text-zinc-700 shadow-xs hover:bg-zinc-200" title="Uitloggen" aria-label="Uitloggen" name="action" value="logout">
           <LogOut size={18} />
         </button>
@@ -98,15 +105,36 @@ export function Toolbar({ page, email }: { page: string; email: string }) {
   const current = groups.flatMap(([, items]) => [...items]).find(([path]) => path === page)
   return (
     <div className="sticky top-0 z-20 -my-3 flex flex-wrap items-center gap-3 bg-zinc-100 py-3">
-      <div className="mr-auto flex items-center gap-2 text-zinc-500">
+      <div className="flex w-full items-center gap-2 xl:hidden">
+        <Link href="/" aria-label="On-Storify" className="mr-auto shrink-0"><Logo /></Link>
+        <form action="/webshops" role="search" className="relative w-11 min-w-0 max-w-96 transition-[width] duration-200 focus-within:w-full motion-reduce:transition-none">
+          <input
+            type="search"
+            name="q"
+            aria-label="Webshops zoeken"
+            placeholder="Webshops zoeken…"
+            className="h-11 appearance-none rounded-full border-transparent pr-11 pl-0 text-base text-transparent shadow-xs placeholder:text-transparent focus:pl-3 focus:text-zinc-900 focus:placeholder:text-zinc-500 [&:not(:focus)::-webkit-search-cancel-button]:hidden"
+          />
+          <Search size={20} className="pointer-events-none absolute top-3 right-3" />
+        </form>
+        <MobileControl label="Account">
+          <strong className="break-all">{email}</strong>
+          <small>Superadmin</small>
+          <form className="mt-4" method="post" action="/manage">
+            <button name="action" value="logout"><LogOut size={17} /> Uitloggen</button>
+          </form>
+        </MobileControl>
+        <MobileControl label="Menu"><Navigation page={page} /></MobileControl>
+      </div>
+      <div className="mr-auto hidden items-center gap-2 text-zinc-500 xl:flex">
         <Link href="/" className="font-medium text-zinc-900">On-Storify</Link>
         <ChevronRight size={14} /> {current?.[1]}
       </div>
-      <form action="/webshops" role="search" className="relative order-last w-full sm:order-none sm:w-64 xl:w-80">
+      <form action="/webshops" role="search" className="relative hidden w-80 xl:block">
         <Search className="absolute top-3 left-4 text-zinc-500" size={16} />
         <input type="search" name="q" aria-label="Webshops zoeken" placeholder="Webshops zoeken…" className="h-10 rounded-full border-transparent pl-10" />
       </form>
-      <div title={email} className="flex items-center gap-2 rounded-full bg-white p-1 sm:pr-4">
+      <div title={email} className="hidden items-center gap-2 rounded-full bg-white p-1 pr-4 xl:flex">
         <span className="grid size-8 place-items-center rounded-full bg-violet-100 font-semibold text-violet-800">{email[0].toUpperCase()}</span>
         <div className="hidden sm:block">
           <strong className="block max-w-40 truncate text-xs">{email}</strong>

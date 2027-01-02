@@ -21,7 +21,7 @@ export default async function Page({
     if (typeof value === "string") filters[key] = value
   if (path.length > 3 || (page !== "webshops" && id) || (id === "nieuw" && tab)) notFound()
   return (
-    <div className="px-3 py-4 sm:px-6 lg:grid lg:grid-cols-[3.5rem_minmax(0,1fr)] lg:gap-6 lg:py-6">
+    <div className="px-3 py-4 sm:px-6 xl:grid xl:grid-cols-[3.5rem_minmax(0,1fr)] xl:gap-6 xl:py-6">
       <Sidebar page={page} />
       <main className="flex min-w-0 flex-col gap-4">
         <Toolbar page={page} email={current.platform_users.email} />
